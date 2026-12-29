@@ -73,3 +73,11 @@ it('discards the old page when the registry rejects its continuation', async () 
   await screen.findByText('search.noResults')
   expect(vi.mocked(discoverSkills).mock.calls[2]?.[0]).not.toHaveProperty('cursor')
 })
+
+it('renders a 200-character evidence quote in full with the localized reason', async () => {
+  const quote = '📄' + '文'.repeat(199)
+  const fitReason = `技能文档摘录「${quote}」`
+  vi.mocked(discoverSkills).mockResolvedValueOnce({ items: [{ ...note, fitReason }] })
+  renderResults()
+  expect((await screen.findByText(fitReason)).textContent).toBe(fitReason)
+})

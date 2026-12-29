@@ -74,6 +74,36 @@ SESSION_COOKIE_SECURE=true
 
 [独立 Nginx 配置生成器](../deploy/cards/render-nginx.py) 复用仓库的请求头和访问日志规则。它假定后端仅在本机 8080 端口监听，前端 `web/dist` 部署到 `/data/skillhub/web/current`，证书和私钥分别位于 `/etc/ssl/certs/skillhub.crt` 和 `/etc/ssl/private/skillhub.key`。在独立站点上运行 `python3 deploy/cards/render-nginx.py registry.example.org`，将域名替换为实际地址。检查输出后安装到 Nginx 的 HTTP 配置目录，运行 `nginx -t` 后重载。该配置使用 HTTPS 8082 作为主入口，保留 HTTPS 443，HTTP 80 除证书验证路径外重定向到 8082，取消本实例的固定请求体限制。请按访问范围设置网络边界，监控磁盘与扫描队列。
 
+## 在独立部署中启用按任务找技能
+
+登录后打开 `/search`，取消「仅收藏」和分类筛选，选择「按任务找技能」。默认搜索当前账号可见、可下载的所有来源。显式选择来源时沿用筛选。输入 `@high-stars 提取 YouTube 视频字幕并总结内容` 可限定命名空间。任务限 1,000 个字符。索引更新或上游临时不可用时，可重试或手动切回「关键词搜索」。
+
+此配置使用 PostgreSQL 全文检索与 `qwen3-embedding-4b` 的 2,560 维向量召回候选，再由 `qwen4-35b-a3b` 筛选。原生筛选器与独立 Reranker 互斥。保留原有可见性、下载就绪条件和卡片显示，卡片评分与 `is_ootb` 不参与排序。推荐结果也可能包含安全扫描标记的技能，安装前请查看审计。
+
+- 建索引时，模型网关会收到符合条件的公开及命名空间技能的名称、标识、摘要和关键词。查询时会收到任务内容。每批最多向筛选模型发送 20 个可见候选的名称、最多 512 字符的描述和最多 1,000 字符的正文。网关使用 HTTP 时，这些请求及上游密钥以明文传输。仅用于已授权的网关与数据范围，优先使用受信任的 HTTPS 网关。
+- 模型请求限制每段引用最多 160 个字符。服务端接受最多 200 个 Unicode 码点，仍要求逐字来自候选文档、非空、单行且没有控制字符。校验不通过会拒绝整批推荐。界面展示完整的推荐理由。
+- 先备份数据库、后端和前端，在隔离环境验收。以下示例适用于已部署本项目的 Ubuntu 主机和 PostgreSQL 16，使用具有权限的系统账号执行。数据库名应按环境替换。前端开关在构建时生效，后续重建也需要保留它。
+
+```sh
+apt-get install --no-install-recommends postgresql-16-pgvector
+runuser -u postgres -- psql -v ON_ERROR_STOP=1 -d skillhub -c 'CREATE EXTENSION IF NOT EXISTS vector'
+VITE_SKILLHUB_DISCOVERY_ENABLED=true make build-frontend
+
+# 在已导出 LLM_API_URL 和 LLM_API_KEY 的受限会话中执行。生成器拒绝覆盖既有文件。
+dir=/data/skillhub-ops/discovery
+python3 deploy/cards/render-discovery.py "$dir"
+ln -s "$dir/relay.conf" /etc/nginx/conf.d/skillhub-model.conf
+nginx -t && systemctl reload nginx
+install -D -m 644 deploy/cards/70-discovery.conf /etc/systemd/system/skillhub.service.d/70-discovery.conf
+systemctl daemon-reload
+# 部署更新后的后端并重启，待索引完成后发布 web/dist。
+systemctl restart skillhub
+```
+
+生成目录权限为 `0700`，配置权限为 `0600`。Nginx 在 `127.0.0.1:981` 上通过独立凭据接收请求，只转发两个模型接口。应用的 `discovery.env` 只持有本机凭据。`relay.conf` 含上游密钥，不要分享配置、`nginx -T` 输出或环境变量。上游密钥轮换时在新的私有目录中重新生成两份文件，一起替换，检查 Nginx 配置后重载并重启应用。`deployment-v1` 是本次部署的向量版本标识，模型权重或向量语义变化时应更换标识并重建索引。
+
+检查 `/.well-known/clawhub.json` 是否声明 `skill-discovery-v1`。在数据库执行 `SELECT generation, count(*), min(vector_dims(embedding)), max(vector_dims(embedding)) FROM skill_discovery_embedding GROUP BY generation` 核对维度与条数。用成员和非成员账号分别测试，确认非成员看不到受限技能。回退时恢复前端和旧 JAR，移除 `70-discovery.conf`，重载 systemd 并重启应用。停用本机转发并重载 Nginx，向量表可保留。
+
 ## 命令行下载
 
 详情页提供 Linux 单行命令，在当前目录校验并解压到同名子目录，已有目录时停止。目标机需要 Bash、curl、GNU coreutils 和 unzip。公开版本使用直接下载地址。受限版本通过 HTTPS 生成十分钟一次性授权，兑换时核对账号、权限、版本及可下载状态。请勿分享命令或将其粘贴到日志。授权过期或使用后点击「重新生成」。

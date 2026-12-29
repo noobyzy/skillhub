@@ -59,7 +59,7 @@ class DiscoveryTaskSelectorTest {
         });
         server.start();
         selector = new DiscoveryTaskSelector(mapper, "http://127.0.0.1:" + server.getAddress().getPort()
-                + "/v1/chat/completions", "test-model", "", false);
+                + "/v1/chat/completions", "test-model", "", false, false);
     }
 
     @AfterEach
@@ -82,23 +82,27 @@ class DiscoveryTaskSelectorTest {
         assertThat(mapper.readTree(wire.path("messages").path(1).path("content").asText()).path("task").textValue()).isEqualTo(task);
         assertThat(wire.path("model").asText()).isEqualTo("test-model");
         assertThat(wire.path("max_tokens").asInt()).isEqualTo(4096);
+        assertThat(wire.has("chat_template_kwargs")).isFalse();
         var format = wire.path("response_format");
         assertThat(format.path("type").asText()).isEqualTo("json_schema");
         assertThat(format.path("json_schema").path("strict").asBoolean()).isTrue();
         assertThat(format.path("json_schema").path("schema").at("/properties/selections/items/properties/id/type").asText())
                 .isEqualTo("integer");
+        assertThat(format.path("json_schema").path("schema")
+                .at("/properties/selections/items/properties/evidence/maxLength").intValue()).isEqualTo(160);
     }
 
     @Test
-    void sendsOptionalCredentialToLoopbackOnly() {
+    void sendsOptionalCredentialAndThinkingSettingToLoopbackOnly() throws Exception {
         var authenticated = new DiscoveryTaskSelector(mapper, "http://127.0.0.1:" + server.getAddress().getPort()
-                + "/v1/chat/completions", "test-model", "relay-test", false);
+                + "/v1/chat/completions", "test-model", "relay-test", true, false);
         output.set("{\"selections\":[]}");
         assertThat(authenticated.select("Clean this spreadsheet", CANDIDATES)).isEmpty();
         assertThat(authorization.get()).isEqualTo("Bearer relay-test");
         assertThat(input.get()).doesNotContain("relay-test");
+        assertThat(mapper.readTree(input.get()).at("/chat_template_kwargs/enable_thinking").asBoolean(true)).isFalse();
         assertThatThrownBy(() -> new DiscoveryTaskSelector(mapper, "http://example.org/v1/chat/completions",
-                "test-model", "relay-test", false)).isInstanceOf(IllegalArgumentException.class);
+                "test-model", "relay-test", true, false)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -121,6 +125,34 @@ class DiscoveryTaskSelectorTest {
     void rejectsInvalidOutputWithoutPresentingItAsNoMatch(String response) {
         output.set(response);
         assertThatThrownBy(() -> selector.select("Clean this spreadsheet", CANDIDATES))
+                .isInstanceOf(DiscoveryUnavailableException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {160, 161, 163, 200})
+    void acceptsVerbatimQuotesThroughTheToleranceLimit(int length) {
+        String quote = "📄" + "文".repeat(length - 1);
+        var candidates = List.of(new DiscoveryTaskSelector.Candidate("Example", "Start " + quote + " end"));
+        output.set("{\"selections\":[{\"id\":1,\"evidence\":\"" + quote + "\"}]}");
+        assertThat(selector.select("Read this", candidates))
+                .containsExactly(new DiscoveryTaskSelector.Selection(0, quote));
+    }
+
+    @Test
+    void stillRequiresVerbatimEvidenceWithinTheToleranceRange() {
+        String quote = "a".repeat(163);
+        var candidates = List.of(new DiscoveryTaskSelector.Candidate("Example", "a".repeat(162) + "b"));
+        output.set("{\"selections\":[{\"id\":1,\"evidence\":\"" + quote + "\"}]}");
+        assertThatThrownBy(() -> selector.select("Read this", candidates))
+                .isInstanceOf(DiscoveryUnavailableException.class);
+    }
+
+    @Test
+    void rejectsLongQuotesEvenWhenTheProviderIgnoresTheSchema() {
+        String quote = "a".repeat(201);
+        var candidates = List.of(new DiscoveryTaskSelector.Candidate("Example", quote));
+        output.set("{\"selections\":[{\"id\":1,\"evidence\":\"" + quote + "\"}]}");
+        assertThatThrownBy(() -> selector.select("Read this", candidates))
                 .isInstanceOf(DiscoveryUnavailableException.class);
     }
 
