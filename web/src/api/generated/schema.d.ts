@@ -3361,6 +3361,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/card-imports/{batch}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/card-imports/{batch}/items/{index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/card-imports/{batch}/chunks/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["offset"];
+        put?: never;
+        post: operations["append"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/authoring/runs/{runId}/findings/{findingId}/dismiss": {
         parameters: {
             query?: never;
@@ -7323,6 +7371,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/skills/{namespace}/{slug}/versions/{version}/command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["command"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/skills/{namespace}/{slug}/versions/{version}": {
         parameters: {
             query?: never;
@@ -9231,6 +9295,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/labels/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/labels": {
         parameters: {
             query?: never;
@@ -9495,6 +9575,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["downloadGithubRepositorySnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/command-download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12025,6 +12121,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/card-imports/{batch}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["discard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tokens/{id}": {
         parameters: {
             query?: never;
@@ -12981,6 +13093,7 @@ export interface components {
             summary?: string;
             /** Format: int32 */
             syncRevision?: number;
+            isOotb?: string;
         };
         SkillSummaryResponse: {
             /** Format: int64 */
@@ -14171,6 +14284,57 @@ export interface components {
             status?: string;
             createdAt?: string;
             readAt?: string;
+        };
+        ApiResponseListCardImportRow: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CardImportRow"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CardImportRow: {
+            /** Format: int32 */
+            index?: number;
+            source?: string;
+            slug?: string;
+            version?: string;
+            versionSource?: string;
+            versionConflict?: boolean;
+            /** Format: int32 */
+            fileCount?: number;
+            /** Format: int64 */
+            bytes?: number;
+            action?: string;
+            warnings?: string[];
+            /** Format: int64 */
+            versionId?: number;
+        };
+        ApiResponseCardImportRow: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CardImportRow"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseLong: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            /** Format: int64 */
+            data?: number;
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponseValidationFindingResponse: {
             /** Format: int32 */
@@ -16061,10 +16225,9 @@ export interface components {
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
         JsonNode: {
-            empty?: boolean;
             array?: boolean;
+            empty?: boolean;
             null?: boolean;
-            object?: boolean;
             float?: boolean;
             number?: boolean;
             /** @enum {string} */
@@ -16076,9 +16239,10 @@ export interface components {
             bigDecimal?: boolean;
             bigInteger?: boolean;
             containerNode?: boolean;
-            pojo?: boolean;
             valueNode?: boolean;
             missingNode?: boolean;
+            object?: boolean;
+            pojo?: boolean;
             integralNumber?: boolean;
             floatingPointNumber?: boolean;
             textual?: boolean;
@@ -16558,6 +16722,24 @@ export interface components {
             fileSize?: number;
             contentType?: string;
             sha256?: string;
+        };
+        ApiResponseCommandDownloadResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["CommandDownloadResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        CommandDownloadResponse: {
+            sha256?: string;
+            ticket?: string;
+            /** Format: int32 */
+            lifetimeSeconds?: number;
+            pinnedPublicKey?: string;
         };
         ApiResponseSkillVersionDetailResponse: {
             /** Format: int32 */
@@ -17892,6 +18074,19 @@ export interface components {
             code?: number;
             msg?: string;
             data?: components["schemas"]["MyNamespaceResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponseMapStringString: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: {
+                [key: string]: string;
+            };
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -27380,6 +27575,113 @@ export interface operations {
             };
         };
     };
+    preview_2: {
+        parameters: {
+            query: {
+                namespace: string;
+            };
+            header?: never;
+            path: {
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListCardImportRow"];
+                };
+            };
+        };
+    };
+    apply: {
+        parameters: {
+            query: {
+                namespace: string;
+                visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+                confirmWarnings?: boolean;
+            };
+            header?: never;
+            path: {
+                batch: string;
+                index: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCardImportRow"];
+                };
+            };
+        };
+    };
+    offset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLong"];
+                };
+            };
+        };
+    };
+    append: {
+        parameters: {
+            query: {
+                offset: number;
+                sha256: string;
+            };
+            header?: never;
+            path: {
+                batch: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLong"];
+                };
+            };
+        };
+    };
     dismissFindingFix: {
         parameters: {
             query?: never;
@@ -34345,6 +34647,34 @@ export interface operations {
             };
         };
     };
+    command: {
+        parameters: {
+            query: {
+                skillId: number;
+            };
+            header: {
+                "X-SkillHub-Command": string;
+            };
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseCommandDownloadResponse"];
+                };
+            };
+        };
+    };
     getVersionDetail: {
         parameters: {
             query?: {
@@ -37285,6 +37615,26 @@ export interface operations {
             };
         };
     };
+    categories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMapStringString"];
+                };
+            };
+        };
+    };
     listVisibleLabels: {
         parameters: {
             query?: never;
@@ -37661,6 +38011,28 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Repository snapshot ZIP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-SkillHub-Ticket": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -41382,6 +41754,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBoolean"];
                 };
             };
         };

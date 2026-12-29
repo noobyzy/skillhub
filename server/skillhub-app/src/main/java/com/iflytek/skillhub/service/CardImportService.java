@@ -12,6 +12,7 @@ import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
 import com.iflytek.skillhub.domain.skill.validation.SkillPackageValidator;
 import com.iflytek.skillhub.dto.CardImportRow;
+import com.iflytek.skillhub.repository.CapabilityCatalog;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
 import com.iflytek.skillhub.service.CardImportStaging.Item;
 import org.springframework.stereotype.Service;
@@ -31,10 +32,12 @@ public class CardImportService {
     private final ObjectMapper json;
     private final AuditLogService audit;
     private final RequestIdAccessor requests;
+    private final CapabilityCatalog capabilities;
 
     public CardImportService(NamespaceRepository namespaces, SkillRepository skills, SkillVersionRepository versions,
             SkillFileRepository files, SkillPublishService publish, SkillPackageValidator validator,
-            ObjectMapper json, AuditLogService audit, RequestIdAccessor requests) {
+            ObjectMapper json, AuditLogService audit, RequestIdAccessor requests, CapabilityCatalog capabilities) {
+        this.capabilities = capabilities;
         this.namespaces = namespaces;
         this.skills = skills;
         this.versions = versions;
@@ -59,14 +62,22 @@ public class CardImportService {
                 .orElseThrow(() -> CardImportStaging.invalid(slug));
     }
 
+    private void checkCategories(Item item, Map<String,String> known) {
+        for (var name : item.card().path("capability").path("special_capability")) {
+            if (!known.containsKey(name.asText())) throw CardImportStaging.invalid(item.ref() + " / " + name.asText());
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<CardImportRow> preview(PlatformPrincipal principal, String namespace, List<Item> items)
             throws JsonProcessingException {
         String user = requireAdmin(principal);
         var ns = target(namespace);
         List<CardImportRow> result = new ArrayList<>();
+        var known = capabilities.categories();
         for (int i = 0; i < items.size(); i++) {
             var item = items.get(i);
+            checkCategories(item, known);
             var previous = existing(ns, item, user, false);
             var check = validator.validate(item.files(), item.metadata());
             result.add(row(i, item, check.passed() ? action(previous, item) : "INVALID",
@@ -111,6 +122,7 @@ public class CardImportService {
             throws JsonProcessingException {
         String user = requireAdmin(principal);
         var ns = target(namespace);
+        checkCategories(item, capabilities.categories());
         var version = existing(ns, item, user, true);
         String action = action(version, item);
         if ("CONFLICT".equals(action)) throw CardImportStaging.invalid("CONFLICT: " + item.ref());

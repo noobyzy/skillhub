@@ -106,6 +106,9 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/skills/*/*/tags/*/files"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/skills/*/*/tags/*/file"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/labels"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/labels/capabilities"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/command-download"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/skills/*/*/versions/*/command"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/skills"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/skills/avatar-uploads"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/skills/package-preview"),
@@ -365,6 +368,9 @@ public class RouteSecurityPolicyRegistry {
      * on exactly these routes; custom credential filters own their authentication.</p>
      */
     private static final Set<String> SESSION_ONLY_ROUTES = Set.of(
+            "GET /api/web/command-download",
+            "GET /api/web/labels/capabilities",
+            "ANY /api/web/card-imports/**",
             "ANY /api/v1/auth/session/bootstrap",
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",

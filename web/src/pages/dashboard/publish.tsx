@@ -1,3 +1,4 @@
+import { CardImport } from '@/features/skill/card-import'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearch } from '@tanstack/react-router'
@@ -400,6 +401,7 @@ export function PublishPage() {
           <DashboardPageHeader title={t(isUpdate ? 'publish.updateTitle' : 'publish.title')} subtitle={t(isUpdate ? 'publish.updateSubtitle' : 'publish.subtitle')} />
         </div>
 
+        {!isUpdate && <CardImport />}
         {attempted && !avatarOnly && missingFields.length > 0 && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive">
           <p>{t('publish.source.requiredSummary')}</p>
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">

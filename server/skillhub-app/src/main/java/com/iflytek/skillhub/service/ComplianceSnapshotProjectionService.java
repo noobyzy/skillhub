@@ -20,6 +20,17 @@ public class ComplianceSnapshotProjectionService {
         this.objectMapper = objectMapper;
     }
 
+    /** Expose only the readiness flag in discovery results, never the assessment text. */
+    public String readiness(String metadata) {
+        if (metadata == null || !metadata.contains("\"skillCard\"")) return null;
+        try {
+            String value = objectMapper.readTree(metadata).at("/skillCard/dependency/is_ootb").asText("");
+            return "yes".equals(value) || "no".equals(value) ? value : null;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+            return null;
+        }
+    }
+
     public ComplianceSnapshotResponse fromParsedMetadataJson(String parsedMetadataJson) {
         if (parsedMetadataJson == null || parsedMetadataJson.isBlank()) {
             return null;

@@ -1,3 +1,4 @@
+import { Readiness } from './evaluation-panel'
 import type { SkillSummary } from '@/api/types'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/features/auth/use-auth'
@@ -101,6 +102,7 @@ export function SkillCard({ skill, onClick, highlightStarred = true, analyticsId
           </div>
         )}
 
+        {headlineVersion?.isOotb && <div className="mb-3"><Readiness value={headlineVersion.isOotb} /></div>}
         {skill.summary && (
           <p
             className={`skill-card-summary mb-3 leading-5 text-muted-foreground [overflow-wrap:anywhere] ${isMarket ? 'text-sm' : 'text-xs'}`}

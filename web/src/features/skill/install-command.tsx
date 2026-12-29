@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Copy } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
@@ -6,7 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { resolvePublicRegistryUrl } from '@/shared/lib/registry-url'
 
+const CommandDownload = lazy(() => import('./command-download').then(module => ({ default: module.CommandDownload })))
+
 interface InstallCommandProps {
+  skillId?: number
+  restricted?: boolean
   analyticsId?: string
   skillhubAnalyticsId?: string
   clawhubAnalyticsId?: string
@@ -101,7 +105,7 @@ function CommandBlock({ command, analyticsId }: CommandBlockProps) {
   )
 }
 
-export function InstallCommand({ namespace, slug, version, analyticsId, skillhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
+export function InstallCommand({ namespace, slug, version, skillId, restricted, analyticsId, skillhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
   const { t } = useTranslation()
   const baseUrl = useMemo(() => getBaseUrl(), [])
   const clawhubCommand = useMemo(() => buildInstallCommand(namespace, slug, baseUrl), [baseUrl, namespace, slug])
@@ -112,14 +116,20 @@ export function InstallCommand({ namespace, slug, version, analyticsId, skillhub
 
   return (
     <Tabs defaultValue="skillhub" className="space-y-3">
-      <TabsList className="w-full gap-6 border-border/70 bg-transparent p-0 text-xs">
+      <TabsList className="w-full flex-wrap gap-x-3 gap-y-1 border-border/70 bg-transparent p-0 text-xs">
         <TabsTrigger data-analytics-id={skillhubAnalyticsId} value="skillhub" className={installMethodTabTriggerClass}>
           {t('skillDetail.installMethodSkillhub')}
         </TabsTrigger>
         <TabsTrigger data-analytics-id={clawhubAnalyticsId} value="clawhub" className={installMethodTabTriggerClass}>
           {t('skillDetail.installMethodClawhub')}
         </TabsTrigger>
+        {skillId && version && <TabsTrigger value="command" className={installMethodTabTriggerClass}>{t('evaluation.command')}</TabsTrigger>}
       </TabsList>
+      {skillId && version && <TabsContent value="command">
+        <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
+          <CommandDownload key={`${skillId}/${version}`} namespace={namespace} slug={slug} skillId={skillId} version={version} restricted={!!restricted} />
+        </Suspense>
+      </TabsContent>}
       <TabsContent value="skillhub">
         {skillhubCommand
           ? <CommandBlock analyticsId={analyticsId} command={skillhubCommand} />

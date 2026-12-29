@@ -113,7 +113,8 @@ public class CardImportStaging {
             }
             Map<String,ObjectNode> cards = new TreeMap<>();
             Set<String> sources = new HashSet<>();
-            for (JsonNode node : document.path("cards")) {
+            for (var field : document.path("cards").properties()) {
+                JsonNode node = field.getValue();
                 if (!(node instanceof ObjectNode card)) throw invalid("card");
                 String ref = card.path("source").path("file_path").asText("");
                 String[] parts = ref.split("::", 2);
@@ -121,6 +122,7 @@ public class CardImportStaging {
                     throw invalid("source.file_path: " + ref);
                 }
                 validateCard(card);
+                card.put("card_key", field.getKey());
                 if (document.hasNonNull("generated_at")) card.set("generated_at", document.get("generated_at"));
                 cards.put(ref, card);
             }
@@ -144,7 +146,13 @@ public class CardImportStaging {
         if (!caps.isArray() || card.path("identity").path("name").asText("").isBlank()) {
             throw invalid("identity.name / special_capability");
         }
-        for (JsonNode value : caps) if (!value.isTextual()) throw invalid("special_capability");
+        Set<String> names = new HashSet<>();
+        for (JsonNode value : caps) {
+            if (!value.isTextual() || !names.add(value.asText())) throw invalid("special_capability");
+        }
+        if (names.isEmpty() || names.size() > 3 || (names.contains("其他") && names.size() > 1)) {
+            throw invalid("special_capability");
+        }
         JsonNode ootb = card.path("dependency").path("is_ootb");
         if (!ootb.isMissingNode() && !Set.of("yes","no").contains(ootb.asText(""))) {
             throw invalid("dependency.is_ootb: yes | no");

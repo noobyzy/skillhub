@@ -18,6 +18,8 @@ import type { FileTreeNode } from '@/features/skill/file-tree-builder'
 import type { SkillFile } from '@/api/types'
 import { getVersionPresentation } from '@/shared/lib/version-presentation'
 import { CopyButton } from '@/shared/components/copy-button'
+import { readEvaluation } from '@/features/skill/evaluation'
+import { EvaluationPanel, Readiness } from '@/features/skill/evaluation-panel'
 import { InstallCommand } from '@/features/skill/install-command'
 import { ShareButton } from '@/features/skill/share-button'
 import { InstallForAgentButton } from '@/features/skill/install-for-agent-button'
@@ -235,8 +237,10 @@ export function SkillDetailPage() {
       focusOverviewAfterSwitch.current = false
     }
   }, [selectedVersion, versionDetailLoading])
-  const [tabState, setTabState] = useState({ version: selectedVersion, value: 'readme' })
-  const activeTab = tabState.version === selectedVersion ? tabState.value : 'readme'
+  const evaluation = readEvaluation(selectedVersionDetail?.parsedMetadataJson)
+  const [tabState, setTabState] = useState({ version: selectedVersion, value: '' })
+  const activeTab = tabState.version === selectedVersion && tabState.value && (tabState.value !== 'evaluation' || evaluation)
+    ? tabState.value : evaluation ? 'evaluation' : 'readme'
   const showVersion = (version?: string) => {
     focusOverviewAfterSwitch.current = true
     overviewTabRef.current?.focus()
@@ -1007,6 +1011,7 @@ export function SkillDetailPage() {
               </div>
             </div>
           )}
+          {evaluation && <Readiness value={evaluation.readiness} />}
           {selectedSummary && (
             <p className="text-lg text-muted-foreground leading-relaxed">{selectedSummary}</p>
           )}
@@ -1059,12 +1064,16 @@ export function SkillDetailPage() {
 
         <Tabs value={activeTab} onValueChange={(value) => setTabState({ version: selectedVersion, value })}>
           <TabsList className="max-w-full flex-wrap h-auto">
+            {evaluation && <TabsTrigger value="evaluation">{t('evaluation.tab')}</TabsTrigger>}
             <TabsTrigger ref={overviewTabRef} data-analytics-id="skill.overview.tab" value="readme">{t('skillDetail.tabOverview')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.instructions.tab" value="instructions">{t('skillDetail.tabInstructions')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('skillDetail.tabVersions')}</TabsTrigger>
           </TabsList>
 
+          {evaluation && <TabsContent value="evaluation" className="mt-6">
+            <EvaluationPanel key={selectedVersionDetail?.id} card={evaluation} />
+          </TabsContent>}
           <TabsContent value="readme" className="mt-6">
             {renderedDocumentation ? (
               <Card className="p-8 space-y-4">
@@ -1297,6 +1306,14 @@ export function SkillDetailPage() {
 
           <div className="h-px bg-border/40" />
 
+          {evaluation?.generated && <>
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">{t('evaluation.generated')}</span>
+              <time dateTime={evaluation.generated}>{evaluation.generated.slice(0, 10)}</time>
+            </div>
+            <div className="h-px bg-border/40" />
+          </>}
+
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">{t('skillDetail.downloads')}</div>
             <div className="font-semibold text-foreground">{formatCompactCount(skill.downloadCount)}</div>
@@ -1452,7 +1469,7 @@ export function SkillDetailPage() {
             {skill.status === 'ARCHIVED' && (
               <p className="text-sm text-muted-foreground">{t('skillDetail.archivedInstallHint')}</p>
             )}
-            <InstallCommand analyticsId="skill.command.copy"
+            <InstallCommand analyticsId="skill.command.copy" skillId={skill.id} restricted={skill.visibility !== 'PUBLIC'}
               namespace={namespace}
               slug={slug}
               version={selectedVersionEntry.version} skillhubAnalyticsId="skill.command.skillhub.select" clawhubAnalyticsId="skill.command.clawhub.select"

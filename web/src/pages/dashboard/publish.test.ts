@@ -2,6 +2,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null }) }))
+
 const useSearchMock = vi.fn()
 const selectRecords: Array<{ value?: string }> = []
 

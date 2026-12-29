@@ -240,6 +240,29 @@ public class SkillDownloadService {
         return result;
     }
 
+    public record CommandTarget(Skill skill, SkillVersion version, DownloadResult bundle) {}
+
+    /** Same gates as normal downloads. A preview must not inflate download counters. */
+    public CommandTarget commandTarget(String namespaceSlug, String slug, String version, Long skillId, String user,
+                                       Map<Long,NamespaceRole> memberships, Set<String> roles) {
+        Namespace ns = findNamespace(namespaceSlug);
+        Skill skill = resolveVisibleSkill(ns.getId(), slug, skillId, user);
+        assertCanDownload(ns, skill, user, memberships, roles);
+        assertPublishedAccessible(skill);
+        SkillVersion selected = skillVersionRepository.findBySkillIdAndVersion(skill.getId(), version)
+                .filter(SkillInstallability::isInstallableVersion)
+                .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notDownloadable", version));
+        return new CommandTarget(skill, selected, buildDownloadResult(skill, selected));
+    }
+
+    public DownloadResult consumeCommand(CommandTarget target, Long expectedVersionId, String user) {
+        if (!target.version().getId().equals(expectedVersionId)) {
+            throw new DomainForbiddenException("error.skill.access.denied", target.skill().getSlug());
+        }
+        recordPublishedDownload(target.skill(), target.version(), user);
+        return target.bundle();
+    }
+
     private void recordPublishedDownload(Skill skill, SkillVersion version, String currentUserId) {
         skillRepository.incrementDownloadCount(skill.getId());
         skillVersionStatsRepository.incrementDownloadCount(version.getId(), skill.getId());
@@ -321,6 +344,7 @@ public class SkillDownloadService {
              ZipOutputStream zipOutputStream = new ZipOutputStream(outputStream)) {
             for (SkillFile file : files) {
                 ZipEntry zipEntry = new ZipEntry(file.getFilePath());
+                zipEntry.setTime(0L); // reproducible fallback ZIP for integrity-checked downloads
                 zipOutputStream.putNextEntry(zipEntry);
                 try (InputStream inputStream = objectStorageService.getObject(file.getStorageKey())) {
                     inputStream.transferTo(zipOutputStream);
