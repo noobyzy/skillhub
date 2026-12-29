@@ -246,6 +246,11 @@ spec:
                 configMapKeyRef:
                   name: {{ include "skillhub.fullname" . }}-config
                   key: s3-bucket
+            - name: SKILLHUB_STORAGE_S3_PREFIX
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "skillhub.fullname" . }}-config
+                  key: s3-prefix
             - name: SKILLHUB_STORAGE_S3_ENDPOINT
               valueFrom:
                 configMapKeyRef:

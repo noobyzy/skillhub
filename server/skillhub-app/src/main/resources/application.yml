@@ -323,6 +323,7 @@ skillhub:
       endpoint: ${SKILLHUB_STORAGE_S3_ENDPOINT:}
       public-endpoint: ${SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT:}
       bucket: ${SKILLHUB_STORAGE_S3_BUCKET:skillhub}
+      prefix: ${SKILLHUB_STORAGE_S3_PREFIX:}
       access-key: ${SKILLHUB_STORAGE_S3_ACCESS_KEY:}
       secret-key: ${SKILLHUB_STORAGE_S3_SECRET_KEY:}
       region: ${SKILLHUB_STORAGE_S3_REGION:us-east-1}

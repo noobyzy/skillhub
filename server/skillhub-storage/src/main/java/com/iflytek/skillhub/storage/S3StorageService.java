@@ -51,6 +51,23 @@ public class S3StorageService implements ObjectStorageService {
 
     public S3StorageService(S3StorageProperties properties) { this.properties = properties; }
 
+    // DB rows and callers always use logical keys, including when a logical path starts
+    // with the same directory name as the configured prefix.
+    private String objectKey(String key) {
+        String prefix = properties.getPrefix();
+        if (prefix.isEmpty()) return key;
+        if (key == null || key.isBlank() || key.startsWith("/") || key.contains("\\")
+                || key.contains("//") || key.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException("Invalid relative S3 object key");
+        }
+        for (String segment : key.split("/")) {
+            if (segment.equals(".") || segment.equals("..")) {
+                throw new IllegalArgumentException("Relative path segments are not allowed");
+            }
+        }
+        return prefix + key;
+    }
+
     @PostConstruct
     void init() {
         ApacheHttpClient.Builder httpClientBuilder = ApacheHttpClient.builder()
@@ -165,7 +182,7 @@ public class S3StorageService implements ObjectStorageService {
         s3Client.putObject(
                 PutObjectRequest.builder()
                         .bucket(properties.getBucket())
-                        .key(key)
+                        .key(objectKey(key))
                         .contentType(contentType)
                         .contentLength(size)
                         .build(),
@@ -236,7 +253,7 @@ public class S3StorageService implements ObjectStorageService {
 
     @Override public InputStream getObject(String key) {
         try {
-            return s3Client.getObject(GetObjectRequest.builder().bucket(properties.getBucket()).key(key).build());
+            return s3Client.getObject(GetObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).build());
         } catch (RuntimeException e) {
             throw new StorageAccessException("getObject", key, e);
         }
@@ -244,7 +261,7 @@ public class S3StorageService implements ObjectStorageService {
 
     @Override public void deleteObject(String key) {
         try {
-            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(properties.getBucket()).key(key).build());
+            s3Client.deleteObject(DeleteObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).build());
         } catch (RuntimeException e) {
             throw new StorageAccessException("deleteObject", key, e);
         }
@@ -255,7 +272,7 @@ public class S3StorageService implements ObjectStorageService {
         try {
             for (int start = 0; start < keys.size(); start += 1000) {
                 List<ObjectIdentifier> ids = keys.subList(start, Math.min(start + 1000, keys.size())).stream()
-                        .map(key -> ObjectIdentifier.builder().key(key).build()).toList();
+                        .map(key -> ObjectIdentifier.builder().key(objectKey(key)).build()).toList();
                 DeleteObjectsResponse response = s3Client.deleteObjects(DeleteObjectsRequest.builder()
                         .bucket(properties.getBucket())
                         .delete(Delete.builder().objects(ids).build())
@@ -277,7 +294,7 @@ public class S3StorageService implements ObjectStorageService {
 
     @Override public boolean exists(String key) {
         try {
-            s3Client.headObject(HeadObjectRequest.builder().bucket(properties.getBucket()).key(key).build());
+            s3Client.headObject(HeadObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).build());
             return true;
         }
         catch (NoSuchKeyException e) { return false; }
@@ -290,7 +307,7 @@ public class S3StorageService implements ObjectStorageService {
 
     @Override public ObjectMetadata getMetadata(String key) {
         try {
-            HeadObjectResponse resp = s3Client.headObject(HeadObjectRequest.builder().bucket(properties.getBucket()).key(key).build());
+            HeadObjectResponse resp = s3Client.headObject(HeadObjectRequest.builder().bucket(properties.getBucket()).key(objectKey(key)).build());
             return new ObjectMetadata(resp.contentLength(), resp.contentType(), resp.lastModified());
         } catch (RuntimeException e) {
             throw new StorageAccessException("getMetadata", key, e);
@@ -310,7 +327,7 @@ public class S3StorageService implements ObjectStorageService {
             while (objects < maxObjects && pages < 100) {
                 var response = s3Client.listObjectsV2(ListObjectsV2Request.builder()
                         .bucket(properties.getBucket())
-                        .prefix(prefix)
+                        .prefix(objectKey(prefix))
                         .continuationToken(continuationToken)
                         .maxKeys((int) Math.min(1000L, maxObjects - objects))
                         .build());
@@ -352,7 +369,7 @@ public class S3StorageService implements ObjectStorageService {
                     .signatureDuration(signatureDuration)
                     .getObjectRequest(GetObjectRequest.builder()
                         .bucket(properties.getBucket())
-                        .key(key)
+                        .key(objectKey(key))
                         .responseContentDisposition(contentDisposition)
                         .build())
                     .build()
@@ -374,7 +391,7 @@ public class S3StorageService implements ObjectStorageService {
                             .signatureDuration(expiry)
                             .putObjectRequest(PutObjectRequest.builder()
                                     .bucket(properties.getBucket())
-                                    .key(key)
+                                    .key(objectKey(key))
                                     .contentType("application/zip")
                                     .build())
                             .build());

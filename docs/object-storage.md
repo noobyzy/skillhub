@@ -37,6 +37,14 @@ chmod 600 .env.release
 
 两个存储 API/Console 默认仅绑定 `127.0.0.1:9000/9001`。端口冲突时调整 `OBJECT_STORAGE_API_PORT` / `OBJECT_STORAGE_CONSOLE_PORT`，同时调整下载公开端点；容器内部端口和 endpoint 仍是 9000。不要为了远程浏览 Console 将管理接口无保护地暴露到公网。
 
+### 共用已有私有桶
+
+单机服务或 Compose 设置 `SKILLHUB_STORAGE_S3_PREFIX=skillhub/`，Helm 设置 `s3.prefix: "skillhub/"`。桶名仍只填写桶名。原有独占桶默认留空。前缀可以有多层，末尾的 `/` 可省略。每层以字母、数字、下划线或连字符开头，之后还允许点号，禁用空层、绝对路径和相对跳转。非空前缀不合法会导致绑定失败。改动配置后重启后端。
+
+数据库保存的 `skills/123/456/SKILL.md` 和 `packages/123/456/bundle.zip` 仍为逻辑路径。配置后，对象实际位于 `skillhub/skills/123/456/SKILL.md` 和 `skillhub/packages/123/456/bundle.zip`。读写、删除、统计和预签名均只在存储适配器拼接一次。该配置不迁移旧数据，切换前按第 7 节执行逻辑复制与校验。禁止将旧对象清单中的物理前缀再次写入数据库。
+
+共享桶保持私有、关闭自动建桶。为应用分配限定前缀的对象读写删除权限，并将列举权限限制至该前缀。应用配置无法替代云端权限。使用 HTTPS 区域端点，确认浏览器和 CLI 均可到达签名中的主机。华为云 OBS 可从区域 ID、虚拟主机寻址（`SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE=false`）和 `SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true` 开始验证。先在同一前缀下运行第 4 节的存储诊断，再用隔离实例核对私有文件预览和下载。`local` 模式不受此选项影响。
+
 ## 3. 分步初始化，避免应用先于桶启动
 
 下面用 Silo；选择 RustFS 时，改用其 env 示例，并把下文每条命令的 `--storage silo` 改为 `--storage rustfs`。固定 `--project-name`，后续更新、状态和停机也使用相同参数。

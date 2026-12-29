@@ -11,6 +11,7 @@ public class S3StorageProperties {
     private String endpoint;
     private String publicEndpoint;
     private String bucket = "skillhub";
+    private String prefix = "";
     private String accessKey;
     private String secretKey;
     private String region = "us-east-1";
@@ -29,6 +30,20 @@ public class S3StorageProperties {
     public void setPublicEndpoint(String publicEndpoint) { this.publicEndpoint = publicEndpoint; }
     public String getBucket() { return bucket; }
     public void setBucket(String bucket) { this.bucket = bucket; }
+    public String getPrefix() { return prefix; }
+
+    /** An empty prefix preserves existing bucket-root deployments. Never silently fall back to root. */
+    public void setPrefix(String value) {
+        if (value == null || value.isEmpty()) {
+            prefix = "";
+            return;
+        }
+        if (!value.matches("(?:[A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*/?")) {
+            throw new IllegalArgumentException("Invalid S3 prefix: expected relative directory names");
+        }
+        prefix = value.endsWith("/") ? value : value + "/";
+    }
+
     public String getAccessKey() { return accessKey; }
     public void setAccessKey(String accessKey) { this.accessKey = accessKey; }
     public String getSecretKey() { return secretKey; }

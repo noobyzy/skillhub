@@ -1,0 +1,101 @@
+package com.iflytek.skillhub.storage;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import java.io.ByteArrayInputStream;
+import java.net.URI;
+import java.time.Duration;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.*;
+
+class S3StoragePrefixTest {
+    private final S3StorageProperties properties = new S3StorageProperties();
+    private final S3Client client = mock(S3Client.class);
+
+    private S3StorageService storage() {
+        var service = new S3StorageService(properties);
+        ReflectionTestUtils.setField(service, "s3Client", client);
+        return service;
+    }
+
+    @Test
+    void preservesRootByDefaultAndRejectsAmbiguousPrefixes() {
+        assertThat(properties.getPrefix()).isEmpty();
+        properties.setPrefix("org/skillhub");
+        assertThat(properties.getPrefix()).isEqualTo("org/skillhub/");
+        for (String invalid : List.of("/", " ", "/app", "app//", "a/../b", "./app", "s3://bucket", "a\\b")) {
+            assertThatThrownBy(() -> properties.setPrefix(invalid)).isInstanceOf(IllegalArgumentException.class);
+        }
+        properties.setPrefix("");
+        assertThat(properties.getPrefix()).isEmpty();
+    }
+
+    @Test
+    void prefixesAllPhysicalRequestsAndKeepsLogicalKeysRelative() {
+        properties.setPrefix("skillhub/");
+        var storage = storage();
+        String key = "skills/1/中文 +#?.md";
+        String physical = "skillhub/" + key;
+        when(client.headObject(any(HeadObjectRequest.class))).thenReturn(
+                HeadObjectResponse.builder().contentLength(1L).build());
+        when(client.listObjectsV2(any(ListObjectsV2Request.class))).thenReturn(
+                ListObjectsV2Response.builder().isTruncated(false).build());
+        when(client.deleteObjects(any(DeleteObjectsRequest.class))).thenReturn(DeleteObjectsResponse.builder().build());
+        storage.putObject(key, new ByteArrayInputStream(new byte[1]), 1, "text/plain");
+        storage.getObject(key);
+        storage.getMetadata(key);
+        assertThat(storage.exists(key)).isTrue();
+        storage.listPrefixUsage("skills/", 10);
+        storage.deleteObject(key);
+        storage.deleteObjects(List.of(key, "skillhub/other"));
+        verify(client).putObject(argThat((PutObjectRequest r) -> physical.equals(r.key())), any(RequestBody.class));
+        verify(client).getObject(argThat((GetObjectRequest r) -> physical.equals(r.key())));
+        verify(client, times(2)).headObject(argThat((HeadObjectRequest r) -> physical.equals(r.key())));
+        verify(client).listObjectsV2(argThat((ListObjectsV2Request r) -> r.prefix().equals("skillhub/skills/")));
+        verify(client).deleteObject(argThat((DeleteObjectRequest r) -> physical.equals(r.key())));
+        verify(client).deleteObjects(argThat((DeleteObjectsRequest r) -> r.delete().objects().stream()
+                .map(ObjectIdentifier::key).toList().equals(List.of(physical, "skillhub/skillhub/other"))));
+    }
+
+    @Test
+    void rejectsTraversalBeforeSendingARequest() {
+        properties.setPrefix("skillhub/");
+        var storage = storage();
+        for (String key : List.of("/other", "../other", "a/../other", "a/./b", "a\\b", "a//b", "a\nb")) {
+            assertThatThrownBy(() -> storage.deleteObject(key)).isInstanceOf(StorageAccessException.class);
+        }
+        assertThatThrownBy(() -> storage.deleteObjects(List.of("ok", "../other")))
+                .isInstanceOf(StorageAccessException.class);
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void signsPrefixedPathsAtBothEndpoints() {
+        properties.setPrefix("org/app");
+        properties.setEndpoint("https://internal.example.org");
+        properties.setPublicEndpoint("https://public.example.org");
+        properties.setAccessKey("test-access");
+        properties.setSecretKey("test-secret");
+        var storage = new S3StorageService(properties);
+        try {
+            storage.init();
+            var download = URI.create(storage.generatePresignedUrl("a.zip", null, null));
+            var upload = URI.create(storage.presignPut("b.zip", Duration.ofMinutes(2)).orElseThrow().url());
+            assertThat(download.getHost()).isEqualTo("public.example.org");
+            assertThat(download.getPath()).isEqualTo("/skillhub/org/app/a.zip");
+            assertThat(upload.getHost()).isEqualTo("internal.example.org");
+            assertThat(upload.getPath()).isEqualTo("/skillhub/org/app/b.zip");
+        } finally {
+            storage.close();
+        }
+    }
+}

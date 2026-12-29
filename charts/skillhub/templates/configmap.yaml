@@ -21,6 +21,7 @@ data:
   {{- if .Values.s3.enabled }}
   # S3 配置
   s3-bucket: {{ .Values.s3.bucket | quote }}
+  s3-prefix: {{ .Values.s3.prefix | default "" | quote }}
   s3-endpoint: {{ .Values.s3.endpoint | quote }}
   s3-public-endpoint: {{ .Values.s3.publicEndpoint | quote }}
   s3-region: {{ .Values.s3.region | quote }}

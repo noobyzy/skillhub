@@ -74,6 +74,7 @@ ingress:
 s3:
   enabled: false
   bucket: skillhub-storage
+  prefix: ""
   endpoint: ""
   publicEndpoint: ""
   region: us-east-1
