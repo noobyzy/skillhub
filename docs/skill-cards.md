@@ -1,0 +1,71 @@
+# Skill Card 导入与独立部署
+
+## 使用方法
+
+1. 用有 `SUPER_ADMIN` 角色的浏览器账号登录，创建或加入目标团队命名空间。进入 `/dashboard/publish`，展开「批量导入技能与身份证」。
+2. 选择配套的 `.tar.gz` 和 `.json`，选中目标团队。默认仅命名空间成员可见。敏感数据不得公开。
+3. 点击「上传并预检」，核对来源路径、版本、冲突和警告。确认可接受的警告后提交。每个技能单独提交事务。中断后重新选择相同文件，已完成的项目会跳过。
+4. 在 `/space/<namespace>` 选择分类，或在技能市场叠加关键词、命名空间和分类。进入带卡片的版本，查看「技能身份证」。无卡片版本仍显示原概述。
+5. 请先检查安全审计。`dependency.is_ootb` 的 `yes` 仅表示无需额外配置，`no` 表示需要额外设置 URL、API、密钥或令牌等。未标注时不推断。卡片的安全性评分与平台扫描结果各自独立，不能据此认定脚本可以安全执行。管理员直接发布的版本可能在扫描有风险时仍可下载。
+
+## 文件格式与更新
+
+假设归档内有 `group/example/SKILL.md`，下面是一份最小卡片文件。批次内 `source.file_path` 的 `::` 后部分与归档路径一致。请使用规范的相对路径和普通文件。链接、重复路径、重复 JSON 键和无法匹配的卡片会被拒绝。卡片目录以外的合集文件留在原归档中。
+
+```json
+{
+  "generated_at": "2026-01-01T12:00:00Z",
+  "total_skills": 1,
+  "cards": {
+    "group/example": {
+      "identity": { "name": "example", "description": "Example" },
+      "source": { "file_path": "skills.tar.gz::group/example/SKILL.md" },
+      "dependency": { "is_ootb": "no" },
+      "capability": { "special_capability": ["软件工程", "通用办公"] }
+    }
+  }
+}
+```
+
+- `GET /api/web/labels/capabilities` 返回 32 个专项能力和「其他」的映射。每张卡片选 1 至 3 个不同子项。「其他」只能单选。
+- 版本依次取 `_meta.json`、`SKILL.md`、`0.0.1`。同批次重名时优先用目录名区分，必要时追加来源摘要。导入保留原始文件，另存版本快照 `skill_version.parsed_metadata_json.skillCard`，包含原卡片标识和批次生成时间。
+- 同坐标、同版本、同文件路径及 SHA-256 时，卡片相同则跳过，有变化则只更新卡片。更新卡片仍需选择配套归档做核验。同版本文件不同则拒绝覆盖。其他所有者的同名技能需先处理归属冲突。
+- Flyway V160、V161 创建能力映射和标签同步触发器。只用当前已发布版本生成自动标签，同类去重。切换版本或修改卡片时保留额外的手工标签。
+
+## 单机部署
+
+在现有 [部署配置](09-deployment.md) 基础上使用 Java 21、PostgreSQL 16、Redis 7 和独立扫描服务。构建后端用 `cd server && ./mvnw -pl skillhub-app -am package -DskipTests`，前端在仓库根目录执行 `make build-frontend`。正式环境关闭模拟认证和首次管理员初始化，数据库凭据与下载匿名标识密钥由服务器安全配置提供。更新前备份数据库、对象存储、旧 JAR 和前端目录，确认数据库与存储属于同一时间点。
+
+仅在受控的专用实例启用大文件配置。下列变量供后端使用。已有 Spring 配置时把 `cards` 追加到活动配置列表。数据库迁移随应用启动执行。
+
+```sh
+SPRING_PROFILES_ACTIVE=cards
+SKILLHUB_CARDS_STAGING=/data/skillhub/imports
+SKILLHUB_SECURITY_SCANNER_ENABLED=true
+SKILLHUB_SECURITY_SCANNER_MODE=upload
+SKILLHUB_SECURITY_SCANNER_URL=http://127.0.0.1:8000
+SESSION_COOKIE_SECURE=true
+```
+
+扫描服务单独设置 `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES=9223372036854775807`。网关、Spring multipart 和发布策略均需同步调整。实际容量仍受磁盘、内存、Java 数据结构及超时限制。暂存目录仅供后端服务账户读写，浏览器以 4 MiB 分片上传并校验摘要，服务定期回收超过 24 小时的批次。预检计划驻留当前进程，重启后重新预检。多实例需要保证同批请求落到同一进程。
+
+[独立 Nginx 配置生成器](../deploy/cards/render-nginx.py) 复用仓库的请求头和访问日志规则。它假定后端仅在本机 8080 端口监听，前端 `web/dist` 部署到 `/srv/skillhub/current`，证书和私钥分别位于 `/etc/ssl/certs/skillhub.crt` 和 `/etc/ssl/private/skillhub.key`。在独立站点上运行 `python3 deploy/cards/render-nginx.py registry.example.org`，将域名替换为实际地址。检查输出后安装到 Nginx 的 HTTP 配置目录，运行 `nginx -t` 后重载。该配置使用 HTTPS 443、82 和 HTTP 80 重定向，取消本实例的固定请求体限制。请按访问范围设置网络边界，监控磁盘与扫描队列。
+
+## 命令行下载
+
+详情页提供 Linux 单行命令，在当前目录校验并解压到同名子目录，已有目录时停止。目标机需要 Bash、curl、GNU coreutils 和 unzip。公开版本使用直接下载地址。受限版本通过 HTTPS 生成十分钟一次性授权，兑换时核对账号、权限、版本及可下载状态。请勿分享命令或将其粘贴到日志。授权过期或使用后点击「重新生成」。
+
+默认使用网页的源地址及部署路径。跨主机使用时，应从目标机可达的站点打开页面，或设置网页运行时 `appBaseUrl` 为可达的 HTTPS 地址。使用公共可信证书时留空 `SKILLHUB_CARDS_DOWNLOAD_PIN`。独立自签名部署需要从可信渠道核对网页证书，可在后端设置该变量为以下命令输出的公钥指纹。更换密钥时同步更新。生成的 curl 命令将固定该公钥并仅对该主机直连。
+
+```sh
+printf 'sha256//'
+openssl x509 -in /etc/ssl/certs/skillhub.crt -pubkey -noout |
+  openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A
+printf '\n'
+```
+
+## 复验
+
+- 在测试数据库执行 `psql -X -v ON_ERROR_STOP=1 -f deploy/cards/test-labels.sql`。脚本创建临时测试用的独立模式，验证手工标签、同类去重、切换版本及历史卡片隔离，最后回滚。
+- 运行 `make test-backend-app` 时需要可用的 Docker 测试环境。单独核对导入逻辑可在 `server` 下执行 `./mvnw -pl skillhub-app -am -Dtest=CardImportStagingTest,RouteSecurityPolicyRegistryTest,SkillPublishServiceTest,SkillDownloadServiceTest -Dsurefire.failIfNoSpecifiedTests=false test`。
+- 在 `web` 下执行 `pnpm run lint`、`pnpm exec vitest run` 和 `pnpm run build`。浏览器核对不同配置状态、象限、评级展开和分类筛选。重复上传原文件应全部跳过。用两个请求同时兑换一张票据应仅有一次成功。
