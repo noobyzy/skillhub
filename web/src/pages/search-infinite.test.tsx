@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SearchPage } from './search'
 
+vi.hoisted(() => vi.stubEnv('VITE_SKILLHUB_DISCOVERY_ENABLED', 'true'))
+afterAll(() => { vi.unstubAllEnvs() })
+
 const state = vi.hoisted(() => ({
-  query: {} as Record<string, unknown>, favorites: [] as Array<Record<string, unknown>>, starredOnly: false,
+  query: {} as Record<string, unknown>, favorites: [] as Array<Record<string, unknown>>, starredOnly: false, source: undefined as string | undefined,
   next: vi.fn(), retry: vi.fn(), navigate: vi.fn(), trim: vi.fn(),
 }))
 vi.mock('@/api/client', () => ({ fetchJson: vi.fn(), WEB_API_PREFIX: '/api/web' }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => state.navigate, useSearch: () => ({ q: '', source: 'platform', sort: 'newest', starredOnly: state.starredOnly }) }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => state.navigate, useSearch: () => ({ q: '', source: state.source, sort: 'newest', starredOnly: state.starredOnly }) }))
 vi.mock('@tanstack/react-query', async original => ({ ...await original<typeof import('@tanstack/react-query')>(), useQueryClient: () => ({ setQueryData: state.trim }) }))
 vi.mock('react-i18next', async original => ({
   ...await original<typeof import('react-i18next')>(),
@@ -18,7 +21,20 @@ vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ isAuthenticated: 
 vi.mock('@/shared/hooks/use-label-queries', () => ({ useVisibleLabels: () => ({ data: [] }) }))
 vi.mock('@/shared/hooks/use-user-queries', () => ({ useMyStars: () => ({ data: state.favorites, isLoading: false, isFetching: false }) }))
 vi.mock('@/features/search/use-market-skills', async original => ({ ...await original<typeof import('@/features/search/use-market-skills')>(), useMarketSkills: () => state.query }))
-vi.mock('@/features/search/market-search-controls', () => ({ MarketSearchControls: ({ onSourceChange }: { onSourceChange: (source: string) => void }) => <button onClick={() => onSourceChange('github')}>change source</button> }))
+vi.mock('@/features/search/market-search-controls', () => ({
+  MarketSearchControls: (props: import('react').ComponentProps<typeof import('@/features/search/market-search-controls').MarketSearchControls>) => <>
+    <button onClick={() => props.onSourceChange('github')}>change source</button>
+    <button onClick={() => props.discovery?.onModeChange(!props.discovery.active)}>toggle task</button>
+    <input aria-label="query" value={props.query} onChange={event => props.onQueryChange(event.currentTarget.value)} />
+    <button onClick={() => props.onSearch(props.query)}>submit</button>
+    <span>{props.source}</span>
+    {props.children}
+  </>,
+}))
+vi.mock('@/features/search/task-discovery', () => ({
+  TaskDiscovery: ({ source, namespace, task }: { source: string; namespace: string; task: string }) =>
+    <output>{[source, namespace, task].join('|')}</output>,
+}))
 vi.mock('@/features/skill/skill-card', () => ({ SkillCard: ({ skill }: { skill: { displayName: string } }) => <article>{skill.displayName}</article> }))
 
 let intersect: IntersectionObserverCallback
@@ -31,6 +47,7 @@ function items(count: number) { return Array.from({ length: count }, (_, index) 
 function enterBottom() { act(() => intersect([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver)) }
 
 beforeEach(() => {
+  state.source = undefined
   state.starredOnly = false
   state.favorites = []
   state.query = { data: { pages: [{ items: items(12), total: 26, page: 0, size: 12 }] }, hasNextPage: true, isLoading: false, isFetching: false, isError: false, fetchNextPage: state.next, refetch: state.retry }
@@ -38,6 +55,28 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+describe('task search scope', () => {
+  it.each<[string | undefined, string, string]>([
+    [undefined, '提取字幕', 'all||提取字幕'],
+    [undefined, '@high-stars 提取字幕', 'all|high-stars|提取字幕'],
+    ['github', '@high-stars 提取字幕', 'github|high-stars|提取字幕'],
+    ['platform', '提取字幕', 'platform||提取字幕'],
+  ])('uses source %s for %s', (source, input, expected) => {
+    state.source = source
+    render(<SearchPage />)
+    expect(screen.getByText(source ?? 'platform')).toBeTruthy()
+    fireEvent.click(screen.getByText('toggle task'))
+    expect(screen.getByText(source ?? 'all')).toBeTruthy()
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: input } })
+    fireEvent.click(screen.getByText('submit'))
+    expect(screen.getByText(expected)).toBeTruthy()
+    expect(state.navigate).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByText('toggle task'))
+    expect(screen.queryByRole('status')).toBeNull()
+    expect(screen.getByText(source ?? 'platform')).toBeTruthy()
+  })
+})
 
 describe('market incremental list states', () => {
   it('appends near the bottom without rendering pagination or moving scroll', () => {
