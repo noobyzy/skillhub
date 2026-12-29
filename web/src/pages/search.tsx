@@ -61,23 +61,23 @@ export function SearchPage() {
   const { isAuthenticated, user, isLoading: isAuthLoading } = useAuth()
   const q = normalizeSearchQuery(searchParams.q || '')
   const namespace = (searchParams.namespace || '').replace(/^@/, '')
-  const source = searchParams.source ?? (namespace ? 'all' : 'platform')
   const selectedLabel = searchParams.label || ''
   const sort = searchParams.sort || 'newest'
   const starredOnly = searchParams.starredOnly ?? false
+  const [taskMode, setTaskMode] = useState(false)
+  const discoveryAvailable = discoveryEnabled && !starredOnly && !selectedLabel
+  const taskSearchActive = discoveryAvailable && taskMode
+  const source = searchParams.source ?? (taskSearchActive || namespace ? 'all' : 'platform')
   const language = i18n.resolvedLanguage || i18n.language || 'en'
   const viewer = user?.userId ?? null
   const params: MarketSearchParams = { q, namespace: namespace || undefined, source, label: selectedLabel || undefined, sort, size: PAGE_SIZE }
   const queryKey = getMarketSkillsKey(params, viewer, language)
   const scrollKey = JSON.stringify([queryKey, starredOnly])
   const [queryInput, setQueryInput] = useState(formatNamespaceSearchInput(namespace, q))
-  const [taskMode, setTaskMode] = useState(false)
   const [discovery, setDiscovery] = useState<DiscoverySubmission>()
   const discoveryRun = useRef(0)
   const discoveryTrigger = useRef<HTMLButtonElement>(null)
   const discoveryScope = JSON.stringify([viewer, isAuthenticated, q, source, namespace, language, selectedLabel, starredOnly])
-  const discoveryAvailable = discoveryEnabled && !starredOnly && !selectedLabel
-  const taskSearchActive = discoveryAvailable && taskMode
   const activeDiscovery = taskSearchActive && !isAuthLoading && discovery?.scope === discoveryScope ? discovery : undefined
   const [favoriteWindow, setFavoriteWindow] = useState(() => ({ key: scrollKey, count: getMarketScroll(scrollKey)?.favoritesVisible ?? PAGE_SIZE }))
   const sentinel = useRef<HTMLDivElement>(null)
@@ -128,7 +128,7 @@ export function SearchPage() {
   const handleDiscovery = () => {
     if (!canDiscover) return
     setDiscovery({ task, namespace: draftNamespace || namespace,
-      source: searchParams.source ?? (draftNamespace ? 'all' : source), scope: discoveryScope, run: ++discoveryRun.current })
+      source, scope: discoveryScope, run: ++discoveryRun.current })
   }
   const handleSourceChange = (value: SkillSource) => applyFilters({ ...current, source: value })
   const handleSignIn = () => {

@@ -26,6 +26,7 @@ class DiscoveryTaskSelectorTest {
     private final AtomicReference<String> output = new AtomicReference<>();
     private final AtomicReference<String> finishReason = new AtomicReference<>("stop");
     private final AtomicInteger choiceCount = new AtomicInteger(1);
+    private final AtomicReference<String> authorization = new AtomicReference<>();
     private final AtomicReference<String> input = new AtomicReference<>();
     private final AtomicInteger calls = new AtomicInteger();
     private final AtomicInteger redirectedCalls = new AtomicInteger();
@@ -38,6 +39,7 @@ class DiscoveryTaskSelectorTest {
         server.createContext("/v1/chat/completions", exchange -> {
             try (exchange) {
                 calls.incrementAndGet();
+                authorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
                 input.set(mapper.readTree(exchange.getRequestBody()).toString());
                 if (output.get() == null) {
                     exchange.sendResponseHeaders(503, -1);
@@ -57,7 +59,7 @@ class DiscoveryTaskSelectorTest {
         });
         server.start();
         selector = new DiscoveryTaskSelector(mapper, "http://127.0.0.1:" + server.getAddress().getPort()
-                + "/v1/chat/completions", "test-model", false);
+                + "/v1/chat/completions", "test-model", "", false);
     }
 
     @AfterEach
@@ -75,6 +77,7 @@ class DiscoveryTaskSelectorTest {
         assertThat(selector.select(task, CANDIDATES)).containsExactly(
                 new DiscoveryTaskSelector.Selection(1, "missing values for each column"),
                 new DiscoveryTaskSelector.Selection(0, "Merge duplicate customer records"));
+        assertThat(authorization.get()).isEqualTo("Bearer discovery-local");
         var wire = mapper.readTree(input.get());
         assertThat(mapper.readTree(wire.path("messages").path(1).path("content").asText()).path("task").textValue()).isEqualTo(task);
         assertThat(wire.path("model").asText()).isEqualTo("test-model");
@@ -84,6 +87,18 @@ class DiscoveryTaskSelectorTest {
         assertThat(format.path("json_schema").path("strict").asBoolean()).isTrue();
         assertThat(format.path("json_schema").path("schema").at("/properties/selections/items/properties/id/type").asText())
                 .isEqualTo("integer");
+    }
+
+    @Test
+    void sendsOptionalCredentialToLoopbackOnly() {
+        var authenticated = new DiscoveryTaskSelector(mapper, "http://127.0.0.1:" + server.getAddress().getPort()
+                + "/v1/chat/completions", "test-model", "relay-test", false);
+        output.set("{\"selections\":[]}");
+        assertThat(authenticated.select("Clean this spreadsheet", CANDIDATES)).isEmpty();
+        assertThat(authorization.get()).isEqualTo("Bearer relay-test");
+        assertThat(input.get()).doesNotContain("relay-test");
+        assertThatThrownBy(() -> new DiscoveryTaskSelector(mapper, "http://example.org/v1/chat/completions",
+                "test-model", "relay-test", false)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -57,6 +57,7 @@ class DiscoveryTaskSelector {
     DiscoveryTaskSelector(ObjectMapper mapper,
                           @Value("${skillhub.discovery.selector.endpoint:}") String endpoint,
                           @Value("${skillhub.discovery.selector.model:}") String model,
+                          @Value("${skillhub.discovery.selector.secret:}") String secret,
                           @Value("${skillhub.discovery.filter.enabled:false}") boolean pairFilterEnabled) {
         URI uri = URI.create(endpoint);
         if (pairFilterEnabled || model.isBlank() || !"http".equals(uri.getScheme()) || uri.getHost() == null
@@ -69,7 +70,7 @@ class DiscoveryTaskSelector {
         String baseUrl = value.substring(0, value.length() - ENDPOINT_SUFFIX.length());
         this.mapper = mapper;
         this.modelName = model;
-        var client = DiscoveryOpenAi.client(baseUrl, "", TIMEOUT);
+        var client = DiscoveryOpenAi.client(baseUrl, secret, TIMEOUT);
         this.chatModel = OpenAiChatModel.builder()
                 .openAiClient(client)
                 .openAiClientAsync(client.async())
