@@ -106,6 +106,8 @@ systemctl restart skillhub
 
 ### 可选的三级检索
 
+[查看隔离环境的推荐效果与延迟对照评估](skill-discovery-reranking-evaluation.md)。
+
 生成配置时，`python3 deploy/cards/render-discovery.py --rerank "$dir"` 会在单独的新目录中同时生成重排配置和本机转发规则。默认省略 `--rerank` 时保持原有检索方式。修改前应核实网关有权接收任务与候选信息，并在隔离环境对比推荐命中和延迟。
 
 启用后，`SKILLHUB_DISCOVERY_RERANKER_ENABLED=true` 与向量召回、大模型筛选同时生效，`SKILLHUB_DISCOVERY_FILTER_ENABLED` 仍为 `false`。重排使用 `qwen3-reranker-4b`，要求网关的 `/v1/rerank` 能接收 `model`、`query`、`documents`、`top_n` 和 `return_documents`，返回 `results` 数组，每项包含从零开始的 `index` 和有限数值 `relevance_score`。
