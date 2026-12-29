@@ -31,6 +31,17 @@ public class ComplianceSnapshotProjectionService {
         }
     }
 
+    public String configuredAt(String metadata) {
+        if (metadata == null || !metadata.contains("\"configuredAt\"")) return null;
+        try {
+            JsonNode root = objectMapper.readTree(metadata);
+            return "no".equals(root.at("/skillCard/dependency/is_ootb").asText())
+                    ? root.path("configuredAt").asText(null) : null;
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
+            return null;
+        }
+    }
+
     public ComplianceSnapshotResponse fromParsedMetadataJson(String parsedMetadataJson) {
         if (parsedMetadataJson == null || parsedMetadataJson.isBlank()) {
             return null;

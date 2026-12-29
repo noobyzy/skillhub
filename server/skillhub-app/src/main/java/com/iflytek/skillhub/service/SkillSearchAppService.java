@@ -327,7 +327,8 @@ public class SkillSearchAppService {
                 projection.status(),
                 projection.displayName(),
                 projection.summary(), projection.syncRevision(),
-                complianceSnapshotProjectionService.readiness(projection.parsedMetadataJson())
+                complianceSnapshotProjectionService.readiness(projection.parsedMetadataJson()),
+                complianceSnapshotProjectionService.configuredAt(projection.parsedMetadataJson())
         );
     }
 

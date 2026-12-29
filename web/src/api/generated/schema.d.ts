@@ -2231,6 +2231,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/skill-editor/{skillId}/{baseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["skillEditorManifest"];
+        put?: never;
+        post: operations["submitSkillEdit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/reviews/{id}/withdraw": {
         parameters: {
             query?: never;
@@ -7867,6 +7883,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/skill-editor/{skillId}/{baseId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["skillEditorFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/reviews/{id}/skill-detail": {
         parameters: {
             query?: never;
@@ -13094,6 +13126,7 @@ export interface components {
             /** Format: int32 */
             syncRevision?: number;
             isOotb?: string;
+            configuredAt?: string;
         };
         SkillSummaryResponse: {
             /** Format: int64 */
@@ -13888,6 +13921,35 @@ export interface components {
             previewUrl: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        SkillEditRequest: {
+            version?: string;
+            writes?: components["schemas"]["SkillEditWrite"][];
+            deletes?: string[];
+            configured?: boolean;
+            confirmWarnings?: boolean;
+            confirmDistribution?: boolean;
+        };
+        SkillEditWrite: {
+            path?: string;
+            base64?: string;
+        };
+        ApiResponseSkillEditResult: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SkillEditResult"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SkillEditResult: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            status?: string;
         };
         ReviewActionRequest: {
             comment?: string;
@@ -17029,6 +17091,38 @@ export interface components {
              * @description Absolute public skill page URL, or null when no trusted public website is configured
              */
             webUrl?: string | null;
+        };
+        ApiResponseSkillEditManifest: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["SkillEditManifest"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        SkillEditFileInfo: {
+            path?: string;
+            /** Format: int64 */
+            size?: number;
+        };
+        SkillEditManifest: {
+            version?: string;
+            files?: components["schemas"]["SkillEditFileInfo"][];
+            requiresSetup?: boolean;
+        };
+        ApiResponseString: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: string;
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         ApiResponseReviewSkillDetailResponse: {
             /** Format: int32 */
@@ -25504,6 +25598,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseSkillAvatarUploadResponse"];
+                };
+            };
+        };
+    };
+    skillEditorManifest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: number;
+                baseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSkillEditManifest"];
+                };
+            };
+        };
+    };
+    submitSkillEdit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillId: number;
+                baseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillEditRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSkillEditResult"];
                 };
             };
         };
@@ -35526,6 +35670,31 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+        };
+    };
+    skillEditorFile: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                skillId: number;
+                baseId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseString"];
                 };
             };
         };

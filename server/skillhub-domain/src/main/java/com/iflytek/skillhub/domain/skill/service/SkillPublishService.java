@@ -659,7 +659,7 @@ public class SkillPublishService {
         return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
                 confirmWarnings, forceAutoPublish, bypassMembershipCheck, bundleTarget, syncTarget,
                 displayName, shortDescription, overview, resetPresentation, tokenCapabilities, rerelease,
-                requestedSkillId, null);
+                requestedSkillId, null, false);
     }
 
     /** Do not rewrite the archive to resolve a legacy name, duplicate slug or version. */
@@ -667,7 +667,31 @@ public class SkillPublishService {
     public PublishResult publishImported(String namespace, List<PackageEntry> entries, String actor,
             Set<String> roles, SkillVisibility visibility, SkillMetadata metadata, boolean confirm) {
         return publishFromEntriesInternal(namespace, entries, actor, visibility, roles, confirm,
-                false, false, null, null, null, null, null, false, null, false, null, metadata);
+                false, false, null, null, null, null, null, false, null, false, null, metadata, false);
+    }
+
+    /** The edit path may target another owner's skill, but only by exact ID, at its current visibility. */
+    @Transactional
+    public PublishResult publishEdit(Long skillId, Long baseId, List<PackageEntry> entries, String actor,
+            Set<String> roles, SkillMetadata metadata, boolean confirm) {
+        java.util.function.Supplier<DomainBadRequestException> stale =
+                () -> new DomainBadRequestException("error.skill.editor.stale");
+        Skill target = skillRepository.findLockedById(skillId).orElseThrow(stale);
+        var scope = namespaceAccessService.findRole(target.getNamespaceId(), actor);
+        var grants = scope.map(role -> Map.of(target.getNamespaceId(), role)).orElse(Map.of());
+        SkillEditPolicy.requireAdmin(roles, scope.orElse(null),
+                new VisibilityChecker(ownerAccess).canAccess(target, actor, grants, roles));
+        SkillVersion base = skillVersionRepository.findByIdForUpdate(baseId).orElseThrow(stale);
+        SkillEditPolicy.checkBase(target, base);
+        SkillEditPolicy.requireNewVersion(base.getVersion(), metadata.version());
+        if (!target.getSlug().equals(metadata.name())
+                || !skillVersionRepository.findBySkillIdAndStatus(skillId, SkillVersionStatus.SCANNING).isEmpty()
+                || !reviewTaskRepository.findBySkillIdAndStatus(skillId, ReviewTaskStatus.PENDING).isEmpty()) {
+            throw stale.get();
+        }
+        String namespace = namespaceRepository.findById(target.getNamespaceId()).orElseThrow(stale).getSlug();
+        return publishFromEntriesInternal(namespace, entries, actor, target.getVisibility(), roles, confirm,
+                false, false, null, null, null, null, null, false, null, false, skillId, metadata, true);
     }
 
     private PublishResult publishFromEntriesInternal(
@@ -677,7 +701,7 @@ public class SkillPublishService {
             BundlePublicationTarget bundleTarget, GithubSyncPublicationTarget syncTarget, String displayName,
             String shortDescription, String overview, boolean resetPresentation,
             Set<String> tokenCapabilities, boolean rerelease, Long requestedSkillId,
-            SkillMetadata imported) {
+            SkillMetadata imported, boolean editor) {
 
         // 1. Find namespace by slug
         Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
@@ -778,7 +802,7 @@ public class SkillPublishService {
             // nothing about records the caller cannot use (REQ-ADDR-02).
             Skill requested = existingSkills.stream()
                     .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
-                    .filter(existing -> isResponsiblePublisher(existing, publisherId))
+                    .filter(existing -> editor || isResponsiblePublisher(existing, publisherId))
                     .findFirst()
                     .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
             selectedSkillId = requested.getId();
@@ -944,6 +968,7 @@ public class SkillPublishService {
         // When publishing a new version, existing PENDING_REVIEW versions are withdrawn to UPLOADED status
         List<SkillVersion> pendingVersions = skillVersionRepository
                 .findBySkillIdAndStatus(skill.getId(), SkillVersionStatus.PENDING_REVIEW);
+        if (editor && !pendingVersions.isEmpty()) throw new DomainBadRequestException("error.skill.editor.stale");
         if (bundleTarget != null && !pendingVersions.isEmpty()) {
             throw bundleStateChanged();
         }
@@ -988,7 +1013,7 @@ public class SkillPublishService {
                 throw bundleStateChanged();
             }
             SkillVersion matchedVersion = existingVersion.get();
-            if (matchedVersion.getStatus() == SkillVersionStatus.PUBLISHED) {
+            if (editor || matchedVersion.getStatus() == SkillVersionStatus.PUBLISHED) {
                 throw new DomainBadRequestException("error.skill.version.exists", metadata.version());
             }
             deleteReplaceableVersionArtifacts(skill, matchedVersion, namespaceSlug);
