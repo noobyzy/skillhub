@@ -6,16 +6,21 @@ import re
 import sys
 
 
-def render(host):
+def render(host, letsencrypt=False):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", host):
         raise ValueError("Expected a hostname or IPv4 address with no port or scheme")
     root = Path(__file__).resolve().parents[2]
     site = (root / "web/nginx.conf.template").read_text(encoding="utf-8")
+    cert = "/etc/ssl/certs/skillhub.crt"
+    key = "/etc/ssl/private/skillhub.key"
+    if letsencrypt:
+        cert = f"/etc/letsencrypt/live/{host}/fullchain.pem"
+        key = f"/etc/letsencrypt/live/{host}/privkey.pem"
     rules = {
         "    listen 80;": f"""    listen 443 ssl;
     listen 82 ssl;
-    ssl_certificate /etc/ssl/certs/skillhub.crt;
-    ssl_certificate_key /etc/ssl/private/skillhub.key;
+    ssl_certificate {cert};
+    ssl_certificate_key {key};
     ssl_protocols TLSv1.2 TLSv1.3;
     error_page 497 =308 https://{host}:$server_port$request_uri;
     proxy_read_timeout 900s;
@@ -40,7 +45,12 @@ def render(host):
 server {{
     listen 80 default_server;
     server_name _;
-    return 308 https://{host}$request_uri;
+    location ^~ /.well-known/acme-challenge/ {{
+        root /var/www/skillhub-acme;
+        default_type text/plain;
+        try_files $uri =404;
+    }}
+    location / {{ return 308 https://{host}$request_uri; }}
 }}
 """
 
@@ -48,4 +58,7 @@ server {{
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", help="Canonical hostname for HTTP redirects")
-    sys.stdout.write(render(parser.parse_args().host))
+    parser.add_argument("--letsencrypt", action="store_true",
+                        help="Use the Certbot lineage named after the canonical host")
+    args = parser.parse_args()
+    sys.stdout.write(render(args.host, args.letsencrypt))

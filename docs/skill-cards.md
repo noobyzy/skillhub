@@ -69,3 +69,30 @@ printf '\n'
 - 在测试数据库执行 `psql -X -v ON_ERROR_STOP=1 -f deploy/cards/test-labels.sql`。脚本创建临时测试用的独立模式，验证手工标签、同类去重、切换版本及历史卡片隔离，最后回滚。
 - 运行 `make test-backend-app` 时需要可用的 Docker 测试环境。单独核对导入逻辑可在 `server` 下执行 `./mvnw -pl skillhub-app -am -Dtest=CardImportStagingTest,RouteSecurityPolicyRegistryTest,SkillPublishServiceTest,SkillDownloadServiceTest -Dsurefire.failIfNoSpecifiedTests=false test`。
 - 在 `web` 下执行 `pnpm run lint`、`pnpm exec vitest run` 和 `pnpm run build`。浏览器核对不同配置状态、象限、评级展开和分类筛选。重复上传原文件应全部跳过。用两个请求同时兑换一张票据应仅有一次成功。
+
+## 直接使用公网 IPv4 的 HTTPS
+
+[Let’s Encrypt 的 IP 证书](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/) 使用 `shortlived` 配置，有效期约六天。请先取得 IP 管理者的授权并阅读订户协议。签发后证书的 IP 会公开。访问 `https://公网IP:82/` 使用同一份 IP 证书，端口不写入证书。
+
+使用此部署的 HTTP-01 方式时，公网验证节点必须能访问这台实例的 TCP 80。检查云安全组、上游防火墙及地址映射。请避免更改其他实例共用的安全组，也无需对外暴露数据库、Redis、扫描器或后端端口。验证节点的来源地址会变化，详见 [Let’s Encrypt 集成指南](https://letsencrypt.org/docs/integration-guide/#firewall-configuration)。管理终端能访问不代表验证节点也能访问。本机回访公网地址超时也不能单独证明公网入口不可用。
+
+1. 先按上文安装默认站点配置。在 `/var/www/skillhub-acme/.well-known/acme-challenge/` 建立 Nginx 可读取的专用目录，保持由 root 写入。80 端口仅在该路径提供验证文件，其余请求跳转至 HTTPS。
+2. 将支持 IP webroot 的 Certbot 5.4 或更新版本安装在 `/opt/skillhub-certbot` 的独立 Python 环境。下面的保留地址需要替换为站点实际的公网地址。先用测试环境验证，通过后再去掉 `--dry-run` 完成签发。
+
+```sh
+ip=192.0.2.1
+/opt/skillhub-certbot/bin/certbot certonly --dry-run \
+  --required-profile shortlived --webroot -w /var/www/skillhub-acme \
+  --ip-address "$ip" --cert-name "$ip"
+```
+
+3. 在 `/etc/letsencrypt/live/$ip` 核对证书链、私钥和 IP。使用 `python3 deploy/cards/render-nginx.py --letsencrypt "$ip"` 生成站点配置。保留原配置备份，通过 `nginx -t` 后重载。用正常的系统信任链验证网页和 API。若原实例配置了自签名公钥指纹，请移除后端的 `SKILLHUB_CARDS_DOWNLOAD_PIN` 并重启后端，避免换钥时影响下载。
+4. 安装以下定时器。它每六小时检查一次到期情况，Certbot 决定何时续期，成功续期后检查配置并重载 Nginx。请保持 HTTP-01 验证路径可达，监控服务失败和证书到期时间。
+
+```sh
+install -m 644 deploy/cards/skillhub-certbot@.service deploy/cards/skillhub-certbot@.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now "skillhub-certbot@$ip.timer"
+/opt/skillhub-certbot/bin/certbot renew --cert-name "$ip" --dry-run
+systemctl list-timers "skillhub-certbot@$ip.timer"
+```

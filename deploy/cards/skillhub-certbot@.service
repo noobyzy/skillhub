@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew the SkillHub IP certificate for %i
+After=network-online.target nginx.service
+Wants=network-online.target
+ConditionPathExists=/etc/letsencrypt/renewal/%i.conf
+
+[Service]
+Type=oneshot
+UMask=0022
+ExecStart=/opt/skillhub-certbot/bin/certbot renew --non-interactive --quiet --cert-name %i --deploy-hook "/usr/sbin/nginx -t && /usr/bin/systemctl reload nginx"
