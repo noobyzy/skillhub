@@ -51,9 +51,11 @@ chmod 600 .env.release
 
 `SKILLHUB_STORAGE_S3_READABLE_SKILL_PATHS=true`（Helm 使用 `s3.readableSkillPaths: true`）让新 S3 发布和推广在分配版本 ID 后保存目录快照。默认关闭。以 `team/demo` 的版本 `1.2.0` 为例，技能 ID 为 12、版本 ID 为 47，存储前缀为 `skillhub/`。
 
-- 文件位于 `skillhub/skills/team/demo-12/1.2.0-47/SKILL.md`，目录内保留包的相对结构。
-- 压缩包位于 `skillhub/packages/team/demo-12/1.2.0-47/bundle.zip`。
-- 每段使用命名空间标识、技能 slug 和版本号。字母、数字、点、连字符、加号、下划线以外的字符转换为下划线。两个数字后缀分别区分重名技能和版本。部署前需要给前缀、目录和最长文件名预留对象键长度。
+- 文件位于 `skillhub/skills/team/47/1.2.0/demo/SKILL.md`，目录内保留包的相对结构。
+- 压缩包位于 `skillhub/packages/team/47/1.2.0/demo/bundle.zip`。
+- 两处共用 `{namespace}/{versionId}/{version}/{skillName}`。版本记录 ID 全局唯一，能隔离重名技能以及删除后重新发布的同一版本，避免旧的删除任务影响新文件。不同版本的 ID 会变化。
+- `SKILL.md` 的直接上级优先使用文件头的 `name`，保留大小写、内部空格和导入前的名字。名称缺失、包含路径分隔符等不支持的字符、超过 255 字节或使目录快照超过 384 个字符时，使用已登记的技能 slug。网页展示名不会覆盖该目录。部署前还应给前缀、目录和最长文件名预留对象键长度。
+- `skills/` 存放可按目录同步的原始文件。`packages/` 单独保存安装、下载和安全扫描使用的 ZIP，避免与包内自带的 `bundle.zip` 冲突。
 - 目录快照 `skill_version.storage_directory` 不包含桶名前缀、`skills/` 或 `packages/`。已发布版本不会随显示名或配置更改自动搬迁。推广使用存储服务端复制，需要源对象读取和目标写入权限。
 - V162 为旧版本保留空快照，继续按数字路径访问。仅启用开关不会修改原对象。旧发布包与新发布包可共存。关闭开关仅影响后续新版本。
 
@@ -63,7 +65,7 @@ chmod 600 .env.release
 
 华为云 OBS 部署可开启 `SKILLHUB_STORAGE_S3_EXPOSE_OBS_DIRECTORY=true`（Helm 使用 `s3.exposeObsDirectory: true`），重启后端后生效。默认关闭。开启后，已有版本详情接口会向有权查看可安装版本的用户返回 `obsDirectory`。若技能公开，其目录名和桶名也会对公开访问者可见。此选项适用于 OBS，其他 S3 服务保持关闭。
 
-安装区根据选中版本根文件 `SKILL.md` 的存储记录显示目录，例如 `obs://example/skillhub/skills/team/demo-12/1.2.0-47/`。复制内容保留末尾斜线，不包含文件名、签名或访问凭据。切换安装标签不改变该目录。直接访问需要调用者另有 OBS 读取权限。此选项不修改桶策略，也不改变平台的安装、下载授权流程。
+安装区根据选中版本根文件 `SKILL.md` 的存储记录显示目录，例如 `obs://example/skillhub/skills/team/47/1.2.0/demo/`。复制内容保留末尾斜线，不包含文件名、签名或访问凭据。切换安装标签不改变该目录。直接访问需要调用者另有 OBS 读取权限。此选项不修改桶策略，也不改变平台的安装、下载授权流程。
 
 ## 3. 分步初始化，避免应用先于桶启动
 

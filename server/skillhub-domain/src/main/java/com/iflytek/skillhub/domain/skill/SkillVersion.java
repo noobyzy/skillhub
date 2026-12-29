@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.domain.skill;
 
 import jakarta.persistence.*;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -10,6 +11,8 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "skill_version")
 public class SkillVersion {
+
+    private static final int MAX_DIRECTORY_LENGTH = 384;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -22,7 +25,7 @@ public class SkillVersion {
     private String version;
 
     // A publication-time snapshot. Renames and configuration changes cannot move existing data.
-    @Column(name = "storage_directory", length = 384)
+    @Column(name = "storage_directory", length = MAX_DIRECTORY_LENGTH)
     private String storageDirectory;
 
     @Enumerated(EnumType.STRING)
@@ -95,19 +98,26 @@ public class SkillVersion {
         createdAt = Instant.now(Clock.systemUTC());
     }
 
-    public void assignStorageDirectory(String namespace, String slug) {
+    public void assignStorageDirectory(String namespace, String slug, String declaredName) {
         if (storageDirectory != null || id == null || skillId == null) {
             throw new IllegalStateException("A storage directory requires a new persisted version");
         }
-        storageDirectory = segment(namespace) + "/" + segment(slug) + "-" + skillId
-                + "/" + segment(version) + "-" + id;
+        // A replacement of the same version must not reuse keys pending rollback or deletion.
+        String prefix = segment(namespace) + "/" + id + "/" + segment(version) + "/";
+        storageDirectory = prefix + (canUseDeclaredName(declaredName, prefix) ? declaredName : segment(slug));
+    }
+
+    private static boolean canUseDeclaredName(String name, String prefix) {
+        return name != null && prefix.length() + name.length() <= MAX_DIRECTORY_LENGTH
+                && name.matches("[\\p{L}\\p{N}._+-][\\p{L}\\p{N}\\p{M}._+ -]*")
+                && !name.endsWith(".") && !name.endsWith(" ")
+                && name.getBytes(StandardCharsets.UTF_8).length <= 255;
     }
 
     private static String segment(String name) {
         if (name == null || name.isBlank() || name.equals(".") || name.equals("..")) {
             throw new IllegalArgumentException("Invalid storage directory segment");
         }
-        // Normalize only the physical label. IDs keep colliding labels distinct.
         return name.replaceAll("[^a-zA-Z0-9._+-]", "_");
     }
 

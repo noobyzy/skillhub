@@ -1035,7 +1035,7 @@ public class SkillPublishService {
         }
 
         if (objectStorageService.readableSkillPaths()) {
-            version.assignStorageDirectory(namespace.getSlug(), skill.getSlug());
+            version.assignStorageDirectory(namespace.getSlug(), skill.getSlug(), metadata.declaredName());
         }
 
         // 9. Upload each file to storage and compute SHA-256

@@ -83,7 +83,7 @@
 
 ### 对象存储写入策略
 
-`versionDirectory` 默认是 `{skillId}/{versionId}`。启用 [S3 可读目录](object-storage.md#可读的技能版本目录) 后，新版本使用发布时的 `{namespace}/{slug}-{skillId}/{version}-{versionId}`。单文件键来自 `skill_file.storage_key`，整包键和目录查询根据版本上的目录快照解析。扫描、重试、仓库快照、删除和回滚使用同一目录。新推广版本在可读目录模式下会复制源文件及已有 ZIP 到目标版本目录，旧版共用文件仍按引用关系处理。
+`versionDirectory` 默认是 `{skillId}/{versionId}`。启用 [S3 可读目录](object-storage.md#可读的技能版本目录) 后，新版本使用发布时的 `{namespace}/{versionId}/{version}/{skillName}`。单文件键来自 `skill_file.storage_key`，整包键和目录查询根据版本上的目录快照解析。扫描、重试、仓库快照、删除和回滚使用同一目录。新推广版本在可读目录模式下会复制源文件及已有 ZIP 到目标版本目录，旧版共用文件仍按引用关系处理。
 
 对象直接写入正式单文件路径 `skills/{versionDirectory}/{filePath}` 与整包路径 `packages/{versionDirectory}/bundle.zip`。数据库事务不能自动回滚对象存储：
 

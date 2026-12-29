@@ -620,7 +620,7 @@ class PromotionServiceTest {
             List<SkillFile> copiedFiles = filesCaptor.getValue();
             assertEquals(2, copiedFiles.size());
             if (readable) {
-                String path = "global/my-skill-" + NEW_SKILL_ID + "/1.0.0-" + NEW_VERSION_ID + "/";
+                String path = "global/" + NEW_VERSION_ID + "/1.0.0/my-skill/";
                 assertEquals("skills/" + path + "main.py", copiedFiles.getFirst().getStorageKey());
                 verify(storage).copyObject("storage/key1", "skills/" + path + "main.py");
                 verify(storage).copyObject(sourceVersion.bundleStorageKey(), "packages/" + path + "bundle.zip");

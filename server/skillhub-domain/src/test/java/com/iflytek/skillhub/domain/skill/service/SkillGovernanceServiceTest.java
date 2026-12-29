@@ -394,7 +394,7 @@ class SkillGovernanceServiceTest {
         SkillVersion version = new SkillVersion(skill.getId(), "1.0.0", "owner");
         setField(version, "id", 2L);
         version.setStatus(SkillVersionStatus.DRAFT);
-        if (readable) version.assignStorageDirectory("test-ns", "original");
+        if (readable) version.assignStorageDirectory("test-ns", "original", "Original");
         SkillVersion otherVersion = new SkillVersion(skill.getId(), "2.0.0", "owner");
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
@@ -409,7 +409,7 @@ class SkillGovernanceServiceTest {
                 keys.size() == 3
                         && keys.contains("skills/demo/readme")
                         && keys.contains("skills/demo/icon")
-                        && keys.contains(readable ? "packages/test-ns/original-1/1.0.0-2/bundle.zip" : "packages/1/2/bundle.zip")));
+                        && keys.contains(readable ? "packages/test-ns/2/1.0.0/Original/bundle.zip" : "packages/1/2/bundle.zip")));
         verify(skillFileRepository).deleteByVersionId(2L);
         verify(securityScanService).softDeleteByVersionId(2L);
         verify(skillVersionRepository).delete(version);

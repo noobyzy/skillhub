@@ -234,6 +234,7 @@ public class PromotionService {
         assertNamespaceActive(sourceNamespace);
 
         Skill targetSkill;
+        String declaredName;
         if (approvedRequest.getRequestKind() == PromotionRequestKind.UPDATE) {
             PromotionRequest initial = promotionRequestRepository.findActiveInitialBySourceSkillId(sourceSkill.getId())
                     .orElseThrow(() -> new DomainBadRequestException("promotion.target_inactive", sourceSkill.getId()));
@@ -247,7 +248,7 @@ public class PromotionService {
             assertSkillActive(targetSkill);
             if (visibilityService != null) { visibilityService.assertNoPendingVisibility(targetSkill.getId()); }
             assertTargetVersionAvailable(targetSkill.getId(), sourceVersion.getVersion());
-            applySourceVersionMetadata(targetSkill, sourceSkill, sourceVersion);
+            declaredName = applySourceVersionMetadata(targetSkill, sourceSkill, sourceVersion);
         } else {
             if (promotionRequestRepository.findActiveInitialBySourceSkillId(sourceSkill.getId()).isPresent()) {
                 throw new DomainBadRequestException("promotion.already_promoted", sourceSkill.getId());
@@ -255,7 +256,7 @@ public class PromotionService {
             assertTargetSkillNotExists(approvedRequest, sourceSkill);
             targetSkill = new Skill(approvedRequest.getTargetNamespaceId(), sourceSkill.getSlug(),
                     sourceSkill.getOwnerId(), SkillVisibility.PUBLIC);
-            applySourceVersionMetadata(targetSkill, sourceSkill, sourceVersion);
+            declaredName = applySourceVersionMetadata(targetSkill, sourceSkill, sourceVersion);
             targetSkill.setSourceSkillId(sourceSkill.getId());
             targetSkill.setCreatedBy(reviewerId);
             targetSkill.setUpdatedBy(reviewerId);
@@ -296,7 +297,7 @@ public class PromotionService {
         if (storage.readableSkillPaths()) {
             Namespace target = namespaceRepository.findById(targetSkill.getNamespaceId())
                     .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", approvedRequest.getTargetNamespaceId()));
-            newVersion.assignStorageDirectory(target.getSlug(), targetSkill.getSlug());
+            newVersion.assignStorageDirectory(target.getSlug(), targetSkill.getSlug(), declaredName);
             String prefix = newVersion.fileStoragePrefix();
             List<String> writes = VersionObjectWrites.track(target.getSlug(), targetSkill.getSlug(), storage, compensation);
             copiedFiles = sourceFiles.stream().map(file -> {
@@ -341,17 +342,18 @@ public class PromotionService {
         return savedRequest;
     }
 
-    private void applySourceVersionMetadata(Skill target, Skill source, SkillVersion sourceVersion) {
+    private String applySourceVersionMetadata(Skill target, Skill source, SkillVersion sourceVersion) {
         String metadataJson = sourceVersion.getParsedMetadataJson();
         if (metadataJson == null || metadataJson.isBlank()) {
             target.setDisplayName(source.getDisplayName());
             target.setSummary(source.getSummary());
-            return;
+            return null;
         }
         try {
             SkillMetadata metadata = objectMapper.readValue(metadataJson, SkillMetadata.class);
             target.setDisplayName(metadata.displayName());
             target.setSummary(metadata.shortDescription());
+            return metadata.declaredName();
         } catch (Exception e) {
             throw new IllegalStateException("Failed to deserialize skill metadata", e);
         }

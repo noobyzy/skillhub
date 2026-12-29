@@ -52,6 +52,11 @@ public record SkillMetadata(
                 override == null || override.isEmpty() ? null : override);
     }
 
+    /** Batch import can disambiguate the registry name while retaining the original SKILL.md. */
+    public String declaredName() {
+        return frontmatter != null && frontmatter.get("name") instanceof String text ? text : null;
+    }
+
     public String shortDescription() {
         return shortDescriptionOverride != null ? shortDescriptionOverride
                 : nestedText(frontmatter, "short-description", description);
