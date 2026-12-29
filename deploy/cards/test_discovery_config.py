@@ -11,6 +11,7 @@ class DiscoverySettingsTest(unittest.TestCase):
     def test_separates_keys_and_uses_only_loopback(self):
         env, proxy = render("https://model.example:8443/v1/", "remote-test", "local-test")
         self.assertNotIn("remote-test", env)
+        self.assertIn("SKILLHUB_DISCOVERY_EMBEDDING_DIMENSIONS=512\n", env)
         self.assertNotIn("model.example", env)
         self.assertEqual(env.count("_SECRET=local-test"), 2)
         self.assertEqual(env.count("_ENDPOINT=http://127.0.0.1:981/"), 2)

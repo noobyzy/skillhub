@@ -56,7 +56,12 @@ public class DiscoveryEmbeddingClient {
                 taskExamples ? "v1|task-examples-v1" : "v1");
         calibration = calibrationFile.isBlank() ? null : DiscoveryCalibration.load(calibrationFile, rawGeneration, dimensions, mapper);
         generation = calibration == null ? rawGeneration : rawGeneration + "|public-han-mean-v1|" + calibration.digest();
-        this.options = OpenAiEmbeddingOptions.builder().model(model).build();
+        var builder = OpenAiEmbeddingOptions.builder().model(model);
+        // Qwen supports selectable output size. Leave fixed-size providers' request format unchanged.
+        if ("qwen3-embedding-4b".equalsIgnoreCase(model)) {
+            builder.dimensions(dimensions);
+        }
+        this.options = builder.build();
         this.embeddingModel = url.isEmpty() || revision.isBlank() ? null : OpenAiEmbeddingModel.builder()
                 .openAiClient(DiscoveryOpenAi.client(baseUrl(uri), secret, TIMEOUT))
                 .options(options)

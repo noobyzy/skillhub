@@ -47,9 +47,26 @@ class DiscoveryEmbeddingClientTest {
     }
 
     @Test
+    void requestsConfiguredQwenDimensionsForBothPassagesAndQueries() throws Exception {
+        var qwen = new DiscoveryEmbeddingClient(json, endpoint(), false, "qwen3-embedding-4b",
+                "deployment-v1", "", 512, "", "", "", false);
+        double[] vector = new double[512];
+        vector[0] = 1;
+        response.set(body(List.of(row(0, vector))));
+        assertThat(qwen.passages(List.of("skill description"))).hasSize(1);
+        assertThat(json.readTree(request.get()).path("dimensions").asInt()).isEqualTo(512);
+        request.set(null);
+        assertThat(qwen.queries("find a skill")).hasSize(1);
+        assertThat(json.readTree(request.get()).path("dimensions").asInt()).isEqualTo(512);
+        response.set(body(List.of(row(0, new double[2560]))));
+        assertThatThrownBy(() -> qwen.queries("find a skill")).isInstanceOf(DiscoveryUnavailableException.class);
+    }
+
+    @Test
     void alignsShuffledRowsWithPrefixedInputAndNormalizes() throws Exception {
         response.set(body(List.of(row(1, 0, 4), row(0, 3, 4))));
         assertThat(client.passages(List.of("first", "second"))).containsExactly("[0.6, 0.8]", "[0.0, 1.0]");
+        assertThat(json.readTree(request.get()).has("dimensions")).isFalse();
         assertThat(json.readTree(request.get()).get("input")).isEqualTo(json.valueToTree(List.of("passage: first", "passage: second")));
     }
 
