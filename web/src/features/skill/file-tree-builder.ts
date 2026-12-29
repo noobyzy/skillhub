@@ -4,7 +4,7 @@ import type { SkillFile } from '@/api/types'
  * Represents a node in the file tree structure.
  * Can be either a directory or a file node.
  */
-export interface FileTreeNode {
+export interface FileTreeNode<T = SkillFile> {
   /** Unique identifier for the node */
   id: string
   /** Display name (filename or directory name) */
@@ -14,9 +14,9 @@ export interface FileTreeNode {
   /** Node type: directory or file */
   type: 'file' | 'directory'
   /** Original file metadata (only for files) */
-  file?: SkillFile
+  file?: T
   /** Child nodes (only for directories) */
-  children?: FileTreeNode[]
+  children?: FileTreeNode<T>[]
   /** Nesting depth (0 for root level) */
   depth: number
 }
@@ -24,7 +24,7 @@ export interface FileTreeNode {
 /**
  * Sorts tree nodes: directories first (alphabetically), then files (alphabetically).
  */
-function sortTreeNodes(nodes: FileTreeNode[]): FileTreeNode[] {
+function sortTreeNodes<T>(nodes: FileTreeNode<T>[]): FileTreeNode<T>[] {
   return nodes.sort((a, b) => {
     // Directories come before files
     if (a.type === 'directory' && b.type === 'file') return -1
@@ -41,9 +41,9 @@ function sortTreeNodes(nodes: FileTreeNode[]): FileTreeNode[] {
  * @param files - Flat array of SkillFile objects
  * @returns Array of root-level FileTreeNode objects
  */
-export function buildFileTree(files: SkillFile[]): FileTreeNode[] {
-  const root: FileTreeNode[] = []
-  const directoryMap = new Map<string, FileTreeNode>()
+export function buildFileTree<T extends Pick<SkillFile, 'filePath'>>(files: T[]): FileTreeNode<T>[] {
+  const root: FileTreeNode<T>[] = []
+  const directoryMap = new Map<string, FileTreeNode<T>>()
 
   // Sort files by path for consistent ordering
   const sortedFiles = [...files].sort((a, b) => a.filePath.localeCompare(b.filePath))
@@ -91,7 +91,7 @@ export function buildFileTree(files: SkillFile[]): FileTreeNode[] {
   }
 
   // Sort each level: directories first, then files
-  function sortRecursive(nodes: FileTreeNode[]) {
+  function sortRecursive(nodes: FileTreeNode<T>[]) {
     sortTreeNodes(nodes)
     for (const node of nodes) {
       if (node.children) {

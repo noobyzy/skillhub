@@ -323,7 +323,7 @@
     {"file":"web/src/features/skill/compliance-snapshot-panel.tsx","line":51,"host":"button","prop":"data-analytics-id","event":"click","ids":["skill.compliance.toggle"]},
     {"file":"web/src/features/skill/cross-source-twin-notice.tsx","line":13,"host":"div","prop":"data-analytics-id","event":"click","ids":["skill.crosssource.twin"]},
     {"file":"web/src/features/skill/cross-source-twin-notice.tsx","line":26,"host":"Link","prop":"data-analytics-id","event":"click","ids":["skill.crosssource.twin.open"]},
-    {"file":"web/src/features/skill/editor/skill-editor.tsx","line":280,"host":"Button","prop":"data-analytics-id","event":"click","ids":["skill.editor.submit"]},
+    {"file":"web/src/features/skill/editor/skill-editor.tsx","line":245,"host":"Button","prop":"data-analytics-id","event":"click","ids":["skill.editor.submit"]},
     {"file":"web/src/features/skill/file-preview-dialog.tsx","line":90,"host":"DialogContent","prop":"closeAnalyticsId","event":"click","forward":"closeAnalyticsId"},
     {"file":"web/src/features/skill/file-preview-dialog.tsx","line":101,"host":"Button","prop":"data-analytics-id","event":"click","forward":"copyAnalyticsId"},
     {"file":"web/src/features/skill/file-preview-dialog.tsx","line":115,"host":"Button","prop":"data-analytics-id","event":"click","forward":"downloadAnalyticsId"},

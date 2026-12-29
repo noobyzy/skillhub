@@ -1,5 +1,17 @@
 {
   "editor": {
+    "explorer": "Files",
+    "folderCount": "{{name}}, {{count}} files",
+    "newIn": "New file in {{name}}",
+    "locate": "Reveal current file",
+    "expandAll": "Expand all folders",
+    "collapseAll": "Collapse all folders",
+    "changesOnly": "Show changes only",
+    "noChanges": "No file changes yet",
+    "showAll": "Show all files",
+    "clearSearch": "Clear search",
+    "cancelNew": "Cancel creation",
+    "resize": "Resize file pane, double-click to reset",
     "status": "Update configuration status",
     "statusOnly": "No other files changed. Change the configuration confirmation and enter a new version.",
     "title": "Edit files",

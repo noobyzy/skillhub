@@ -1,5 +1,17 @@
 {
   "editor": {
+    "explorer": "文件",
+    "folderCount": "{{name}}，{{count}} 个文件",
+    "newIn": "在 {{name}} 中新建文件",
+    "locate": "定位当前文件",
+    "expandAll": "展开全部目录",
+    "collapseAll": "折叠全部目录",
+    "changesOnly": "只看变更",
+    "noChanges": "还没有文件变更",
+    "showAll": "显示全部文件",
+    "clearSearch": "清空搜索",
+    "cancelNew": "取消新建",
+    "resize": "调整文件栏宽度，双击重置",
     "status": "更新配置状态",
     "statusOnly": "未修改其他文件。请变更下方的配置确认状态并填写新版本号。",
     "title": "在线编辑",

@@ -1,5 +1,17 @@
 {
   "editor": {
+    "explorer": "파일",
+    "folderCount": "{{name}}, 파일 {{count}}개",
+    "newIn": "{{name}}에 새 파일 만들기",
+    "locate": "현재 파일 찾기",
+    "expandAll": "모든 폴더 펼치기",
+    "collapseAll": "모든 폴더 접기",
+    "changesOnly": "변경된 파일만 표시",
+    "noChanges": "변경된 파일 없음",
+    "showAll": "모든 파일 표시",
+    "clearSearch": "검색 지우기",
+    "cancelNew": "새 파일 취소",
+    "resize": "파일 창 너비 조정, 두 번 클릭하여 재설정",
     "status": "설정 상태 변경",
     "statusOnly": "다른 파일은 수정하지 않았습니다. 설정 확인 상태를 변경하고 새 버전을 입력하세요.",
     "title": "온라인 편집",

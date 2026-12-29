@@ -1,14 +1,16 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, CheckCircle, FileCode2, FilePlus2, FolderOpen, RotateCcw, Search, Trash2, Upload, X } from 'lucide-react'
+import { ArrowRight, CheckCircle, RotateCcw, Trash2, Upload, X } from 'lucide-react'
 import { ensureCsrfHeaders, fetchJson, ApiError } from '@/api/client'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/shared/ui/dialog'
+import { FileExplorer } from './file-explorer'
+import type { Change } from './explorer-model'
 import { cn } from '@/shared/lib/utils'
 import { isPrecheckConfirmationMessage } from '@/features/publish/publish-error-utils'
-import { changes, decode, nextVersion, rootDocument, toBase64, validPath, validVersion } from './editor-model'
+import { changes, decode, nextVersion, rootDocument, toBase64, validVersion } from './editor-model'
 import type { Content, Draft, EditRequest, EditResult, Manifest } from './editor-model'
 
 const CodePane = lazy(() => import('./code-pane'))
@@ -41,9 +43,6 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
   const endpoint = `/api/web/skill-editor/${skillId}/${baseId}`
   const [draft, setDraft] = useState<Draft>(() => new Map())
   const [path, setPath] = useState(rootDocument)
-  const [filter, setFilter] = useState('')
-  const [creating, setCreating] = useState(false)
-  const [newPath, setNewPath] = useState('')
   const [version, setVersion] = useState('')
   const [configured, setConfigured] = useState(false)
   const [distribution, setDistribution] = useState(false)
@@ -59,8 +58,10 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
     retry: false, gcTime: 0, staleTime: Infinity,
   })
   const originals = useMemo(() => new Set(manifest.data?.files?.flatMap(item => item.path ? [item.path] : [])), [manifest.data])
-  const paths = useMemo(() => [...new Set([...originals, ...draft.keys()])].sort((a, b) =>
-    a === rootDocument ? -1 : b === rootDocument ? 1 : a.localeCompare(b)), [draft, originals])
+  const marks = new Map<string, Change>()
+  for (const [name, value] of draft) {
+    marks.set(name, value === null ? 'removed' : originals.has(name) ? 'modified' : 'added')
+  }
   const file = useQuery({
     queryKey: [...queryKey, path],
     queryFn: async () => decode(await fetchJson<string>(`${endpoint}/file?path=${encodeURIComponent(path)}`, { cache: 'no-store' })),
@@ -97,19 +98,19 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
   function close() {
     if (!busy && (!dirty || window.confirm(t('editor.discard')))) onClose()
   }
-  function select(name: string) {
+  const select = useCallback((name: string) => {
     setPath(name)
     setMode('edit')
     setError('')
-  }
-  function update(name: string, value: Content | null | undefined) {
+  }, [])
+  const update = useCallback((name: string, value: Content | null | undefined) => {
     setDraft(prev => {
       const next = new Map(prev)
       if (value === undefined) next.delete(name)
       else next.set(name, value)
       return next
     })
-  }
+  }, [])
   function undo() {
     if (active && !window.confirm(t('editor.undoConfirm', { path }))) return
     update(path, undefined)
@@ -121,17 +122,10 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
     update(path, originals.has(path) ? null : undefined)
     select(originals.has(path) ? path : rootDocument)
   }
-  function create() {
-    if (!validPath(newPath) || paths.some(name => name.toLowerCase() === newPath.toLowerCase())) {
-      setError(t('editor.invalidPath'))
-      return
-    }
-    update(newPath, { text: '', eol: '\n', bom: false })
-    select(newPath)
-    setCreating(false)
-    setNewPath('')
-    setFilter('')
-  }
+  const create = useCallback((name: string) => {
+    update(name, { text: '', eol: '\n', bom: false })
+    select(name)
+  }, [update, select])
   async function replace(input: File) {
     if (input.size > 10 * 1024 * 1024) return setError(t('editor.tooLarge'))
     setReading(true)
@@ -153,12 +147,6 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
     }
     commit.mutate({ ...delta, version, configured, confirmDistribution: distribution, confirmWarnings: warning })
   }
-  function status(name: string) {
-    if (!draft.has(name)) return ''
-    return draft.get(name) === null ? t('editor.removed') : originals.has(name) ? t('editor.modified') : t('editor.added')
-  }
-  const shown = paths.filter(name => name.toLowerCase().includes(filter.toLowerCase()))
-
   return <Dialog open onOpenChange={open => { if (!open) close() }}>
     <DialogContent hideClose className="flex h-[94dvh] max-h-[94dvh] w-[96vw] max-w-[1440px] flex-col gap-0 overflow-hidden p-0">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 sm:px-6">
@@ -170,7 +158,8 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
       </header>
       {manifest.isLoading ? loading : manifest.isError ? <div className="space-y-3 p-5">
         <p role="alert">{manifest.error.message}</p><Button onClick={() => void manifest.refetch()}>{t('evaluation.retry')}</Button>
-      </div> : review ? (
+      </div> : <>
+      {review && (
         <div className="flex-1 overflow-y-auto bg-muted/20">
           <div className="mx-auto grid max-w-5xl gap-6 p-4 sm:p-8 md:grid-cols-[2fr_3fr]">
             <section className="min-w-0 space-y-3">
@@ -179,7 +168,7 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
               <ul className="divide-y rounded-xl border bg-card text-sm empty:hidden">{[...draft.keys()].map(name =>
                 <li key={name} className="flex items-center justify-between gap-3 p-3">
                   <span className="break-all font-mono text-xs">{name}</span>
-                  <span className={cn('shrink-0 text-xs', draft.get(name) === null ? 'text-destructive' : 'text-primary')}>{status(name)}</span>
+                  <span className={cn('shrink-0 text-xs', draft.get(name) === null ? 'text-destructive' : 'text-primary')}>{t(`editor.${marks.get(name)}`)}</span>
                 </li>)}</ul>
               <p className="text-xs leading-5 text-muted-foreground">{t('editor.syncHint')}</p>
             </section>
@@ -208,35 +197,11 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
             </section>
           </div>
         </div>
-      ) : (
-        <div className="grid min-h-0 flex-1 grid-rows-[minmax(125px,28%)_1fr] md:grid-cols-[minmax(245px,24%)_1fr] md:grid-rows-1">
-          <aside className="flex min-h-0 min-w-0 flex-col border-b bg-muted/25 md:border-b-0 md:border-r">
-            <div className="flex items-center justify-between gap-2 px-3 pb-2 pt-3">
-              <h3 className="flex items-center gap-2 text-sm font-semibold"><FolderOpen size={16} />{t('editor.files', { count: paths.length })}</h3>
-              <Button variant="ghost" size="xs" disabled={reading} onClick={() => { setCreating(!creating); setError('') }}><FilePlus2 size={15} />{t('editor.new')}</Button>
-            </div>
-            <div className="px-3 pb-2">
-              {creating ? <form className="flex gap-1" onSubmit={event => { event.preventDefault(); create() }}>
-                <Input autoFocus className="min-w-0" aria-label={t('editor.path')} placeholder="config/settings.json" value={newPath} onChange={event => setNewPath(event.target.value)} />
-                <Button type="submit" size="sm">{t('editor.create')}</Button>
-              </form> : <div className="relative">
-                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input className="h-8 pl-9" placeholder={t('editor.search')} aria-label={t('editor.search')} value={filter} onChange={event => setFilter(event.target.value)} />
-              </div>}
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-              {!shown.length && <p className="p-2 text-sm text-muted-foreground">{t('editor.empty')}</p>}
-              {shown.map(name => <button key={name} type="button" disabled={reading}
-                aria-pressed={path === name} onClick={() => select(name)} title={name}
-                className={cn('flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-xs hover:bg-accent',
-                  path === name && 'bg-primary/10 text-primary', draft.get(name) === null && 'text-destructive')}>
-                <FileCode2 className="shrink-0" size={15} />
-                <span className={cn('min-w-0 flex-1 break-all font-mono leading-5', draft.get(name) === null && 'line-through')}>{name}</span>
-                {draft.has(name) && <span className="shrink-0 text-[11px]">{status(name)}</span>}
-              </button>)}
-            </div>
-          </aside>
-          <section className="flex min-h-0 min-w-0 flex-col">
+      )}
+        <div className={cn('flex min-h-0 flex-1 flex-col md:flex-row', review && 'hidden')}>
+          <FileExplorer originals={originals} changes={marks} active={path} disabled={busy}
+            onOpen={select} onCreate={create} />
+          <section className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
               <span className="mr-auto min-w-24 flex-1 truncate font-mono text-xs" title={path}>{path}</span>
               {canPreview && <Button size="xs" variant={mode === 'preview' ? 'secondary' : 'ghost'} onClick={() => setMode(mode === 'preview' ? 'edit' : 'preview')}>{t(mode === 'preview' ? 'editor.edit' : 'editor.preview')}</Button>}
@@ -270,7 +235,7 @@ export default function SkillEditor({ skillId, baseId, coordinate, userId, onClo
             </div>
           </section>
         </div>
-      )}
+      </>}
       {error && <p role="alert" className="border-t px-4 py-2 text-sm text-destructive">{error}</p>}
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
         <span className="mr-auto text-xs text-muted-foreground">{review ? t('editor.reviewHint') : t('editor.count', { count: draft.size })}</span>
