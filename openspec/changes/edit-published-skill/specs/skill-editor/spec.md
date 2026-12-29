@@ -17,3 +17,7 @@ The market and detail page SHALL show the confirmation time and a checked config
 #### Scenario: Non-ready skill
 - **WHEN** an administrator confirms configuration for the new version
 - **THEN** the original dependency.is_ootb and historical version indicators stay unchanged
+
+#### Scenario: Change only the confirmation
+- **WHEN** an authorized editor changes the configured mark without other file edits
+- **THEN** a new version is still required, and SkillHub synchronizes the version fields without testing any provider

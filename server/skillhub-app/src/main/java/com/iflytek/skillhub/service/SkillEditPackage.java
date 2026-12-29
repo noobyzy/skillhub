@@ -109,8 +109,7 @@ final class SkillEditPackage implements AutoCloseable {
     }
 
     void apply(SkillEditRequest request) {
-        if (!request.confirmDistribution() || request.deletes() == null || request.writes() == null
-                || (request.writes().isEmpty() && request.deletes().isEmpty())) throw invalid();
+        if (!request.confirmDistribution() || request.deletes() == null || request.writes() == null) throw invalid();
         Set<String> seen = new HashSet<>();
         for (String path : request.deletes()) {
             checkPath(seen, path);
@@ -158,8 +157,13 @@ final class SkillEditPackage implements AutoCloseable {
 
     SkillMetadata synchronize(String version, String slug, JsonNode previous, ObjectMapper json,
                               SkillMetadataParser parser) throws IOException {
-        String document = StandardCharsets.UTF_8.newDecoder()
-                .decode(ByteBuffer.wrap(entries.get(DOCUMENT).content())).toString();
+        String document;
+        try {
+            document = StandardCharsets.UTF_8.newDecoder()
+                    .decode(ByteBuffer.wrap(entries.get(DOCUMENT).content())).toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            throw invalid();
+        }
         String updated = updateHeader(document, version, slug, previous, json);
         SkillMetadata parsed = parser.parse(updated);
         if (!version.equals(parsed.version())) throw invalid();

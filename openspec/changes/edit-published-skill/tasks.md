@@ -1,3 +1,3 @@
 - [x] Authorize access, verify storage and submit versioned changes
-- [ ] Show editor, configuration status and translated warnings
+- [x] Show editor, configuration status and translated warnings
 - [ ] Exercise authorization, versioning, failure and storage paths

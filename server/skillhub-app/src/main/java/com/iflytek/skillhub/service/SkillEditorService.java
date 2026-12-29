@@ -85,7 +85,9 @@ public class SkillEditorService {
         SkillVersion version = source(actor, id, base, false).version();
         var list = files.findByVersionId(base).stream().sorted(Comparator.comparing(SkillFile::getFilePath))
                 .map(file -> new SkillEditManifest.SkillEditFileInfo(file.getFilePath(), file.getFileSize())).toList();
-        return new SkillEditManifest(version.getVersion(), list, needsSetup(json.readTree(version.getParsedMetadataJson())));
+        var metadata = json.readTree(version.getParsedMetadataJson());
+        return new SkillEditManifest(version.getVersion(), list, needsSetup(metadata),
+                needsSetup(metadata) && metadata.hasNonNull("configuredAt"));
     }
 
     @Transactional(readOnly = true)
@@ -107,6 +109,11 @@ public class SkillEditorService {
         }
         var previous = json.readTree(source.version().getParsedMetadataJson());
         if (changes.configured() && !needsSetup(previous)) throw new DomainBadRequestException("error.skill.editor.invalid");
+        boolean statusChanged = needsSetup(previous) && changes.configured() != previous.hasNonNull("configuredAt");
+        if (changes.writes() == null || changes.deletes() == null || !changes.confirmDistribution()
+                || (!statusChanged && changes.writes().isEmpty() && changes.deletes().isEmpty())) {
+            throw new DomainBadRequestException("error.skill.editor.invalid");
+        }
         try (var pack = new SkillEditPackage()) {
             var originals = files.findByVersionId(base);
             pack.load(storage.getObject(source.version().bundleStorageKey()), originals);
