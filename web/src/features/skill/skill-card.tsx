@@ -102,7 +102,7 @@ export function SkillCard({ skill, onClick, highlightStarred = true, analyticsId
           </div>
         )}
 
-        {headlineVersion?.isOotb && <div className="mb-3"><Readiness value={headlineVersion.isOotb} /></div>}
+        {headlineVersion?.isOotb && <div className="mb-3"><Readiness value={headlineVersion.isOotb} configuredAt={headlineVersion.configuredAt} /></div>}
         {skill.summary && (
           <p
             className={`skill-card-summary mb-3 leading-5 text-muted-foreground [overflow-wrap:anywhere] ${isMarket ? 'text-sm' : 'text-xs'}`}

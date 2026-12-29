@@ -47,6 +47,7 @@ export function readEvaluation(metadata?: string | null) {
     generated: text(card.generated_at), updated: text(source.updated_at), evaluated: text(source.eval_timestamp),
     source: text(source.file_path), key: text(card.card_key), os: strings(object(card.platform).os),
     capabilities: strings(capabilities.special_capability), quality,
+    configuredAt: readiness === 'no' ? text(object(root).configuredAt) : '',
     readiness: ['yes', 'no'].includes(readiness) ? readiness : 'unknown',
     x, y, position: quadrant(x, y), domainReason: text(domain.reason), orientationReason: text(orientation.reason),
   }

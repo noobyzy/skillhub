@@ -1,8 +1,8 @@
-import { startTransition, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { lazy, Suspense, startTransition, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowUpCircle, Boxes, ChevronDown, ChevronUp, Clock, Folder, Globe, Lock, RefreshCw, ShieldCheck, Terminal, User, Users } from 'lucide-react'
+import { ArrowLeft, ArrowUpCircle, Boxes, ChevronDown, ChevronUp, Clock, FilePenLine, Folder, Globe, Lock, RefreshCw, ShieldCheck, Terminal, User, Users } from 'lucide-react'
 import { SkillInstructions } from '@/features/skill/skill-instructions'
 import { useCrossSourceTwin } from '@/features/skill/cross-source-twin'
 import { CrossSourceTwinNotice } from '@/features/skill/cross-source-twin-notice'
@@ -83,6 +83,8 @@ import {
 } from '@/shared/hooks/use-skill-queries'
 import { usePromotionSourceState, useSubmitPromotion } from '@/shared/hooks/use-user-queries'
 import { useDirectPromotionRevocation, usePromotionRevocationHistory, useSubmitPromotionRevocation } from '@/features/promotion/use-promotion-revocations'
+
+const SkillEditor = lazy(() => import('@/features/skill/editor/skill-editor'))
 
 /**
  * Detail page for one skill and its version history.
@@ -182,6 +184,7 @@ export function SkillDetailPage() {
   const overviewQuietGenerationRef = useRef(0)
   const { namespace, slug } = useParams({ from: '/space/$namespace/$slug' })
   const { user, hasRole } = useAuth()
+  const [editing, setEditing] = useState<{ id: number; base: number; user: string } | null>(null)
   const isPromotionAdmin = hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')
   const detailQueriesEnabled = isSkillDetailQueriesEnabled(skillDeleted)
   const qns = detailQueriesEnabled ? namespace : ''
@@ -237,6 +240,10 @@ export function SkillDetailPage() {
       focusOverviewAfterSwitch.current = false
     }
   }, [selectedVersion, versionDetailLoading])
+  const editorMembership = myNamespaces?.find(item => item.slug === namespace)
+  const canEditFiles = user && skill && skill.status === 'ACTIVE' && !skill.hidden && !skill.githubSource
+    && (hasRole('SUPER_ADMIN') || (editorMembership && (hasRole('SKILL_ADMIN')
+      || editorMembership.currentUserRole === 'ADMIN' || editorMembership.currentUserRole === 'OWNER')))
   const evaluation = readEvaluation(selectedVersionDetail?.parsedMetadataJson)
   const [tabState, setTabState] = useState({ version: selectedVersion, value: '' })
   const activeTab = tabState.version === selectedVersion && tabState.value && (tabState.value !== 'evaluation' || evaluation)
@@ -981,7 +988,24 @@ export function SkillDetailPage() {
                 {skill.visibility === 'NAMESPACE_ONLY' && t('publish.visibilityOptions.namespaceOnly')}
               </span>
             )}
-            {evaluation && <Readiness value={evaluation.readiness} />}
+            {evaluation && <Readiness value={evaluation.readiness} configuredAt={evaluation.configuredAt} />}
+            {canEditFiles && user && publishedVersion && publishedVersion.version === selectedVersion && (
+              <Button variant="outline" size="sm" data-analytics-id="skill.editor.open"
+                onClick={() => setEditing({ id: skill.id, base: publishedVersion.id, user: user.userId })}>
+                <FilePenLine size={15} />{t('editor.title')}
+              </Button>
+            )}
+            {editing && editing.id === skill.id && user?.userId === editing.user &&
+              <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
+                <SkillEditor skillId={editing.id} baseId={editing.base} userId={editing.user}
+                  coordinate={`@${namespace}/${slug}`} onClose={() => setEditing(null)} onSubmitted={result => {
+                    setEditing(null)
+                    void queryClient.invalidateQueries({ queryKey: ['skills'] })
+                    void queryClient.invalidateQueries({ queryKey: ['namespaces'] })
+                    toast.success(t(result.status === 'PUBLISHED' ? 'editor.published' : 'editor.submitted', { version: result.version }))
+                    if (result.status === 'PUBLISHED') showVersion(undefined)
+                  }} />
+              </Suspense>}
             {isReviewFlowPending && (
               <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                 {t('skillDetail.versionStatusPendingReview')}

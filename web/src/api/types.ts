@@ -331,6 +331,7 @@ export interface AdminLabelInput {
 }
 
 export interface SkillLifecycleVersion {
+  configuredAt?: components['schemas']['SkillLifecycleVersionResponse']['configuredAt']
   isOotb?: components['schemas']['SkillLifecycleVersionResponse']['isOotb']
   displayName?: string
   summary?: string

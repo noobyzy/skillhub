@@ -1,6 +1,7 @@
 const PRECHECK_CONFIRM_MARKERS = [
   'Pre-publish warnings require confirmation before publishing',
   '预发布发现以下风险提醒，确认后仍可继续发布',
+  'Предупреждения перед публикацией требуют подтверждения',
 ]
 
 const PRECHECK_FAILURE_MARKERS = [

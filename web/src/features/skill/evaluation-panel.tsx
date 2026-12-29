@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -13,8 +14,19 @@ const osNames = ['Linux', 'Windows', 'macOS', 'Android', 'iOS', 'HarmonyOS']
 const positions = ['generalMethod', 'specificMethod', 'generalKnowledge', 'specificKnowledge']
 const colors = ['text-muted-foreground', 'text-red-700 dark:text-red-300', 'text-amber-800 dark:text-amber-300', 'text-emerald-700 dark:text-emerald-300']
 
-export function Readiness({ value }: { value?: string }) {
-  const { t } = useTranslation()
+export function Readiness({ value, configuredAt }: { value?: string; configuredAt?: string }) {
+  const { t, i18n } = useTranslation()
+  if (value === 'no' && configuredAt && Number.isFinite(Date.parse(configuredAt))) {
+    return <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <s className="text-muted-foreground">{t('evaluation.no')}</s>
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-1 font-medium text-emerald-800 dark:text-emerald-300">
+        <CheckCircle size={14} aria-hidden />{t('editor.configured')}
+      </span>
+      <time dateTime={configuredAt} className="text-muted-foreground">{t('editor.updated', {
+        time: formatLocalDateTime(configuredAt, i18n.language, { dateStyle: 'short', timeStyle: 'short' }),
+      })}</time>
+    </span>
+  }
   const ready = value === 'yes'
   const Icon = ready ? CheckCircle : Settings2
   if (!ready && value !== 'no') return null
@@ -106,7 +118,9 @@ export function EvaluationPanel({ card }: { card: Evaluation }) {
     <Card className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-4">
         <h3>{t('evaluation.configuration')}</h3>
-        <p className="text-sm text-muted-foreground">{t(`evaluation.hint.${card.readiness}`)}</p>
+        {card.configuredAt
+          ? <Readiness value={card.readiness} configuredAt={card.configuredAt} />
+          : <p className="text-sm text-muted-foreground">{t(`evaluation.hint.${card.readiness}`)}</p>}
       </div>
       <div className="evaluation-split">
         <section>

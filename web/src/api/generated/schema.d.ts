@@ -17112,6 +17112,7 @@ export interface components {
             version?: string;
             files?: components["schemas"]["SkillEditFileInfo"][];
             requiresSetup?: boolean;
+            configured?: boolean;
         };
         ApiResponseString: {
             /** Format: int32 */
