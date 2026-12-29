@@ -40,16 +40,39 @@
 
 ```sh
 SPRING_PROFILES_ACTIVE=cards
-SKILLHUB_CARDS_STAGING=/data/skillhub/imports
+SKILLHUB_DATA_DIR=/data/skillhub
+SKILLHUB_PUBLIC_BASE_URL=https://registry.example.org:8082
 SKILLHUB_SECURITY_SCANNER_ENABLED=true
 SKILLHUB_SECURITY_SCANNER_MODE=upload
 SKILLHUB_SECURITY_SCANNER_URL=http://127.0.0.1:8000
 SESSION_COOKIE_SECURE=true
 ```
 
+### 数据盘和服务账户
+
+单机默认数据根目录为 `/data/skillhub`。安装前先用 `mountpoint /data` 确认数据盘已挂载，并配置开机自动挂载。该根目录由 root 管理，权限 `0711`，各服务分别拥有自己的子目录。只把 `web/current` 设为站点根目录。源码、程序和系统日志保持原安装位置。
+
+| 相对路径 | 用途 | 所有者 |
+|---|---|---|
+| `storage`、`imports` | 技能包、附件、分片和预检 | skillhub |
+| `tmp`、`authoring`、`work` | 上传临时文件、校验工作区、应用工作目录 | skillhub |
+| `scanner` | 扫描器临时文件 | skillscan |
+| `nginx/body`、`nginx/proxy` | 请求体和代理临时文件 | www-data |
+| `web/current` | 指向当前静态前端版本的符号链接 | root |
+| `postgresql/16/main` | PostgreSQL 16 数据目录 | postgres |
+| `redis` | Redis 持久化目录 | redis |
+
+应用默认读写 `/data/skillhub/storage`。`STORAGE_BASE_PATH`、`SKILLHUB_CARDS_STAGING`、`SKILLHUB_UPLOAD_TEMP`、`SKILLHUB_AUTHORING_WORKSPACE_ROOT` 可分别覆盖具体路径。自定义 `SKILLHUB_DATA_DIR` 时也要同步调整 Nginx 和 systemd 模板中的绝对路径。开发环境如无权写入 `/data`，可以将 `SKILLHUB_DATA_DIR` 指向有写权限的开发目录。
+
+在独立的 Debian 或 Ubuntu 部署中，先创建上表中的目录并分配权限。将 [systemd 配置](../deploy/cards/systemd/) 下的 `<服务名>.conf` 安装为 `/etc/systemd/system/<服务名>.service.d/60-skillhub-data.conf`，执行 `systemctl daemon-reload`。配置包含挂载依赖、临时目录和 Redis 写入权限。必须另外设置 PostgreSQL 的 `data_directory` 和 Redis 的 `dir`。
+
+迁移已有实例时，先确认数据库和 Redis 专用于本项目，备份配置、数据库、持久化文件和技能包。停止应用写入，保存 Redis 快照，关闭数据库与缓存服务后保留属主和权限复制数据，逐文件校验再切换目录。保留原目录直至验收完成。启动后核对 `SHOW data_directory`、`redis-cli CONFIG GET dir`、`/api/v1/health`、已发布版本及文件摘要。恢复业务写入后回退时要先同步新增数据。
+
+### 网关和扫描服务
+
 扫描服务单独设置 `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES=9223372036854775807`。网关、Spring multipart 和发布策略均需同步调整。实际容量仍受磁盘、内存、Java 数据结构及超时限制。暂存目录仅供后端服务账户读写，浏览器以 4 MiB 分片上传并校验摘要，服务定期回收超过 24 小时的批次。预检计划驻留当前进程，重启后重新预检。多实例需要保证同批请求落到同一进程。
 
-[独立 Nginx 配置生成器](../deploy/cards/render-nginx.py) 复用仓库的请求头和访问日志规则。它假定后端仅在本机 8080 端口监听，前端 `web/dist` 部署到 `/srv/skillhub/current`，证书和私钥分别位于 `/etc/ssl/certs/skillhub.crt` 和 `/etc/ssl/private/skillhub.key`。在独立站点上运行 `python3 deploy/cards/render-nginx.py registry.example.org`，将域名替换为实际地址。检查输出后安装到 Nginx 的 HTTP 配置目录，运行 `nginx -t` 后重载。该配置使用 HTTPS 443、82 和 HTTP 80 重定向，取消本实例的固定请求体限制。请按访问范围设置网络边界，监控磁盘与扫描队列。
+[独立 Nginx 配置生成器](../deploy/cards/render-nginx.py) 复用仓库的请求头和访问日志规则。它假定后端仅在本机 8080 端口监听，前端 `web/dist` 部署到 `/data/skillhub/web/current`，证书和私钥分别位于 `/etc/ssl/certs/skillhub.crt` 和 `/etc/ssl/private/skillhub.key`。在独立站点上运行 `python3 deploy/cards/render-nginx.py registry.example.org`，将域名替换为实际地址。检查输出后安装到 Nginx 的 HTTP 配置目录，运行 `nginx -t` 后重载。该配置使用 HTTPS 8082 作为主入口，保留 HTTPS 443，HTTP 80 除证书验证路径外重定向到 8082，取消本实例的固定请求体限制。请按访问范围设置网络边界，监控磁盘与扫描队列。
 
 ## 命令行下载
 
@@ -72,7 +95,7 @@ printf '\n'
 
 ## 直接使用公网 IPv4 的 HTTPS
 
-[Let’s Encrypt 的 IP 证书](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/) 使用 `shortlived` 配置，有效期约六天。请先取得 IP 管理者的授权并阅读订户协议。签发后证书的 IP 会公开。访问 `https://公网IP:82/` 使用同一份 IP 证书，端口不写入证书。
+[Let’s Encrypt 的 IP 证书](https://letsencrypt.org/2026/03/11/shorter-certs-certbot/) 使用 `shortlived` 配置，有效期约六天。请先取得 IP 管理者的授权并阅读订户协议。签发后证书的 IP 会公开。访问 `https://公网IP:8082/` 使用同一份 IP 证书，端口不写入证书。
 
 使用此部署的 HTTP-01 方式时，公网验证节点必须能访问这台实例的 TCP 80。检查云安全组、上游防火墙及地址映射。请避免更改其他实例共用的安全组，也无需对外暴露数据库、Redis、扫描器或后端端口。验证节点的来源地址会变化，详见 [Let’s Encrypt 集成指南](https://letsencrypt.org/docs/integration-guide/#firewall-configuration)。管理终端能访问不代表验证节点也能访问。本机回访公网地址超时也不能单独证明公网入口不可用。
 

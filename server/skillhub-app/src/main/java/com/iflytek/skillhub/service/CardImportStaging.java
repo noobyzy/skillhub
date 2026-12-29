@@ -40,7 +40,7 @@ public class CardImportStaging {
                        Map<String,String> hashes, String versionSource, boolean versionConflict) {}
     private record Staged(Path path, long size, String hash) {}
 
-    public CardImportStaging(@Value("${skillhub.cards.staging:${java.io.tmpdir}/skillhub-imports}") Path base,
+    public CardImportStaging(@Value("${skillhub.cards.staging:${SKILLHUB_DATA_DIR:/data/skillhub}/imports}") Path base,
                              ObjectMapper json, SkillMetadataParser parser) {
         this.base = base;
         this.json = json;

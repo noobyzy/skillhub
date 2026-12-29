@@ -318,7 +318,7 @@ skillhub:
   storage:
     provider: ${SKILLHUB_STORAGE_PROVIDER:local}
     local:
-      base-path: ${STORAGE_BASE_PATH:/tmp/skillhub-storage}
+      base-path: ${STORAGE_BASE_PATH:${SKILLHUB_DATA_DIR:/data/skillhub}/storage}
     s3:
       endpoint: ${SKILLHUB_STORAGE_S3_ENDPOINT:}
       public-endpoint: ${SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT:}

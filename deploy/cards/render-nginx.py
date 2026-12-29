@@ -18,7 +18,9 @@ def render(host, letsencrypt=False):
         key = f"/etc/letsencrypt/live/{host}/privkey.pem"
     rules = {
         "    listen 80;": f"""    listen 443 ssl;
-    listen 82 ssl;
+    listen 8082 ssl;
+    client_body_temp_path /data/skillhub/nginx/body;
+    proxy_temp_path /data/skillhub/nginx/proxy;
     ssl_certificate {cert};
     ssl_certificate_key {key};
     ssl_protocols TLSv1.2 TLSv1.3;
@@ -32,7 +34,7 @@ def render(host, letsencrypt=False):
         "    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;": "",
         "${SKILLHUB_API_UPSTREAM}": "http://127.0.0.1:8080",
         "${SKILLHUB_TRUST_FORWARDED_PROTO}": "false",
-        "/usr/share/nginx/html": "/srv/skillhub/current",
+        "/usr/share/nginx/html": "/data/skillhub/web/current",
         "client_max_body_size 100M;": "client_max_body_size 0;",
     }
     for source, target in rules.items():
@@ -50,7 +52,7 @@ server {{
         default_type text/plain;
         try_files $uri =404;
     }}
-    location / {{ return 308 https://{host}$request_uri; }}
+    location / {{ return 308 https://{host}:8082$request_uri; }}
 }}
 """
 

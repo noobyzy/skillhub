@@ -15,7 +15,7 @@ public class StorageProperties {
     public void setLocal(LocalProperties local) { this.local = local; }
 
     public static class LocalProperties {
-        private String basePath = "./data/storage";
+        private String basePath = "/data/skillhub/storage";
         public String getBasePath() { return basePath; }
         public void setBasePath(String basePath) { this.basePath = basePath; }
     }
