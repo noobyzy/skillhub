@@ -1,0 +1,17 @@
+# Opt in on dedicated, access-controlled deployments. Multipart requests
+# spill to disk. Physical storage and Java collection limits still apply.
+spring:
+  servlet:
+    multipart:
+      max-file-size: -1
+      max-request-size: -1
+      file-size-threshold: 0
+server:
+  tomcat:
+    max-swallow-size: -1
+    max-http-form-post-size: -1
+skillhub:
+  publish:
+    max-file-count: 2147483647
+    max-single-file-size: 9223372036854775807
+    max-package-size: 9223372036854775807

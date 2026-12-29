@@ -656,6 +656,29 @@ public class SkillPublishService {
             String shortDescription, String overview, boolean resetPresentation,
             Set<String> tokenCapabilities, boolean rerelease, Long requestedSkillId) {
 
+        return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, forceAutoPublish, bypassMembershipCheck, bundleTarget, syncTarget,
+                displayName, shortDescription, overview, resetPresentation, tokenCapabilities, rerelease,
+                requestedSkillId, null);
+    }
+
+    /** Do not rewrite the archive to resolve a legacy name, duplicate slug or version. */
+    @Transactional
+    public PublishResult publishImported(String namespace, List<PackageEntry> entries, String actor,
+            Set<String> roles, SkillVisibility visibility, SkillMetadata metadata, boolean confirm) {
+        return publishFromEntriesInternal(namespace, entries, actor, visibility, roles, confirm,
+                false, false, null, null, null, null, null, false, null, false, null, metadata);
+    }
+
+    private PublishResult publishFromEntriesInternal(
+            String namespaceSlug, List<PackageEntry> entries, String publisherId,
+            SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
+            boolean forceAutoPublish, boolean bypassMembershipCheck,
+            BundlePublicationTarget bundleTarget, GithubSyncPublicationTarget syncTarget, String displayName,
+            String shortDescription, String overview, boolean resetPresentation,
+            Set<String> tokenCapabilities, boolean rerelease, Long requestedSkillId,
+            SkillMetadata imported) {
+
         // 1. Find namespace by slug
         Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", namespaceSlug));
@@ -681,7 +704,8 @@ public class SkillPublishService {
         }
 
         // 3. Validate package
-        ValidationResult packageValidation = skillPackageValidator.validate(entries);
+        ValidationResult packageValidation = imported == null ? skillPackageValidator.validate(entries)
+                : skillPackageValidator.validate(entries, imported);
         if (!packageValidation.passed()) {
             throw new DomainBadRequestException(
                     "error.skill.publish.package.invalid",
@@ -695,7 +719,8 @@ public class SkillPublishService {
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.publish.skillMd.notFound"));
 
         String skillMdContent = new String(skillMd.content());
-        SkillMetadata metadata = skillMetadataParser.parse(skillMdContent).withDisplayNameOverride(displayName);
+        SkillMetadata metadata = imported != null ? imported
+                : skillMetadataParser.parse(skillMdContent).withDisplayNameOverride(displayName);
         metadata = metadata.withPresentation(resetPresentation ? null : shortDescription,
                 resetPresentation ? null : overview, null, skillMetadataParser.getMaxOverviewLength());
         String upstreamVersion = syncTarget == null ? null : metadata.version();

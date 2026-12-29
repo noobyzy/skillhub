@@ -70,6 +70,12 @@ public class SkillPackageValidator {
     }
 
     public ValidationResult validate(List<PackageEntry> entries) {
+        return validate(entries, null);
+    }
+
+    /** A reviewed import may supply metadata for a legacy document without YAML.
+     * Path, compliance, size, warning and content checks still inspect the original files. */
+    public ValidationResult validate(List<PackageEntry> entries, SkillMetadata imported) {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         Set<String> normalizedPaths = new HashSet<>();
@@ -134,7 +140,7 @@ public class SkillPackageValidator {
         // 2. Validate frontmatter
         try {
             String content = new String(skillMd.content());
-            SkillMetadata metadata = metadataParser.parse(content);
+            SkillMetadata metadata = imported != null ? imported : metadataParser.parse(content);
             errors.addAll(complianceMetadataService.validate(metadata.frontmatter(), entries));
         } catch (LocalizedDomainException e) {
             errors.add("Invalid SKILL.md frontmatter: " + formatMetadataError(e));

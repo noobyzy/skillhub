@@ -52,7 +52,7 @@ public class SkillSuiteBundleArchiveService {
         this.maxArchiveSize = properties.getMaxPackageSize();
         this.maxExpandedSize = properties.getMaxPackageSize();
         this.maxSingleFileSize = properties.getMaxSingleFileSize();
-        this.maxFileCount = Math.multiplyExact(properties.getMaxFileCount(), MAX_MEMBERS);
+        this.maxFileCount = (int) Math.min(Integer.MAX_VALUE, (long) properties.getMaxFileCount() * MAX_MEMBERS);
     }
 
     public StagedBundleAnalysis stageAndAnalyze(MultipartFile upload) throws IOException {

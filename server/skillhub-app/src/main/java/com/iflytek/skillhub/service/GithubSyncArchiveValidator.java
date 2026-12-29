@@ -165,7 +165,7 @@ public class GithubSyncArchiveValidator {
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
                 allEntries++;
-                if (allEntries > Math.multiplyExact(policy.getMaxFileCount(), 2) + 100) {
+                if (allEntries > 2L * policy.getMaxFileCount() + 100) {
                     throw invalid("PACKAGE_FILE_LIMIT");
                 }
                 String rawPath = entry.getName();
