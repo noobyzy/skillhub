@@ -60,6 +60,12 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
     private DiscoveryVectorIndex vectorIndex;
     private DiscoveryCandidateFilter candidateFilter;
     private DiscoveryTaskSelector taskSelector;
+    private DiscoveryReranker reranker;
+
+    @Autowired(required = false)
+    void enableReranking(DiscoveryReranker reranker) {
+        this.reranker = reranker;
+    }
 
     @Autowired(required = false)
     void enableVectorDiscovery(DiscoveryVectorIndex index, java.util.Optional<DiscoveryCandidateFilter> filter) {
@@ -456,7 +462,30 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                 throw new IllegalStateException("Unexpected discovery recall failure", e.getCause());
             }
         }
+        if (reranker != null && !candidates.isEmpty()) {
+            candidates = rerankCandidates(query, eligible, candidates);
+        }
         return discoveryPage(query, eligible, candidates, matchTypes, topK, cursor, false);
+    }
+
+    private List<Object[]> rerankCandidates(SearchQuery query, String eligible, List<Object[]> candidates) {
+        int end = Math.min(DiscoveryReranker.WINDOW, candidates.size());
+        var head = candidates.subList(0, end);
+        // Recheck live membership and pinned versions before disclosing title and summary.
+        var visible = projectCandidates(query, eligible, head, false);
+        var ordered = new ArrayList<Object[]>();
+        var documents = new ArrayList<String>();
+        for (Object[] candidate : head) {
+            Object[] row = visible.get(candidate[0]);
+            if (row == null) continue;
+            ordered.add(candidate);
+            documents.add(Objects.toString(row[4], "") + "\n" + Objects.toString(row[5], ""));
+        }
+        var ranked = new ArrayList<Object[]>(candidates.size());
+        for (int index : reranker.rank(query.keyword(), documents)) ranked.add(ordered.get(index));
+        // API callers may request up to 500. Keep the tail in fusion order without disclosing it.
+        ranked.addAll(candidates.subList(end, candidates.size()));
+        return ranked;
     }
 
     private Map<Object, String> recommendCandidates(SearchQuery query, String eligible, List<Object[]> candidates) {
@@ -527,6 +556,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                 .append(vectorIndex == null ? "lexical" : vectorIndex.generation()).append('\0')
                 .append(taskSelector != null ? "selector" : candidateFilter != null ? "pair" : "recall").append('\0')
                 .append(query.keyword()).append('\0');
+        if (reranker != null) input.append("rerank:").append(reranker.model()).append('\0');
         for (Object[] candidate : candidates) input.append(candidate[0]).append(',');
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")

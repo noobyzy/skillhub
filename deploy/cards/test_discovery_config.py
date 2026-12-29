@@ -21,6 +21,17 @@ class DiscoverySettingsTest(unittest.TestCase):
         self.assertEqual(proxy.count("proxy_pass https://model.example:8443/v1/"), 2)
         self.assertNotIn("/v1/v1/", proxy)
 
+    def test_reranking_is_opt_in_with_a_separate_authenticated_route(self):
+        orig, proxy = render("https://example.org", "upstream", "local")
+        self.assertNotIn("RERANKER", orig)
+        self.assertNotIn("/v1/rerank", proxy)
+        env, proxy = render("https://example.org", "upstream", "local", rerank=True)
+        self.assertTrue(env.startswith(orig))
+        self.assertIn("SKILLHUB_DISCOVERY_RERANKER_SECRET=local", env)
+        self.assertIn("SKILLHUB_DISCOVERY_RERANKER_ENDPOINT=http://127.0.0.1:981/v1/rerank", env)
+        self.assertNotIn("upstream", env)
+        self.assertIn("location = /v1/rerank { proxy_pass https://example.org/v1/rerank; }", proxy)
+
     def test_rejects_ambiguous_endpoints_and_config_injection(self):
         for url in ("file:///var", "https://test@model.example", "https://example.org/x",
                     "http://example.org:90000", "http://example.org?token=1", "http://a;include"):

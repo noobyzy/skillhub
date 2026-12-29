@@ -72,6 +72,14 @@ When a language direction misses the lexical gate, validation deployments SHALL 
 - **AND** a valid response may select zero, one or multiple distinct candidate IDs. The registry returns them in recall order with evidence from those versions after the final eligibility check
 - **AND** malformed output, a quote absent from its candidate or unavailable inference yields retryable 503. A valid empty selection yields 200 with an empty list
 
+#### Scenario: Optional three-stage retrieval
+
+- **WHEN** vector discovery and evidence selection are enabled and an operator opts into reranking
+- **THEN** the registry SHALL send the task and at most the first 100 eligible fused names and summaries for reranking, excluding exact lookups
+- **AND** use a complete indexed response to order that window by descending score with stable ties and no score cutoff. Keep any remaining tail in fusion order
+- **AND** recheck pinned eligibility before each model and at delivery, select from up to 20 entries in ranked order, and bind continuations to the ordered list and ranking mode
+- **AND** unavailable or malformed reranking SHALL yield retryable 503
+
 #### Scenario: Provider failure
 
 - **WHEN** the selected generation is unready, inference fails or the response has invalid dimensions

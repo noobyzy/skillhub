@@ -78,7 +78,7 @@ class PostgresSkillDiscoveryTest {
     }
 
     @Test
-    void exactCoordinateSkipsBothModels() {
+    void exactCoordinateSkipsAllModels() {
         var em = mock(EntityManager.class);
         var recall = mock(Query.class);
         var projection = mock(Query.class);
@@ -91,11 +91,13 @@ class PostgresSkillDiscoveryTest {
         var vectorIndex = mock(DiscoveryVectorIndex.class);
         service.enableVectorDiscovery(vectorIndex, java.util.Optional.empty());
         service.enableTaskSelection(selector);
+        var reranker = mock(DiscoveryReranker.class);
+        service.enableReranking(reranker);
         var query = new SearchQuery("team/notes", null, new SearchVisibilityScope("reader", Set.of(3L), Set.of(), false),
                 "relevance", 0, 8, List.of(), true, SkillSearchSource.ALL);
 
         assertThat(service.discover(query, 100, null).hits()).extracting(hit -> hit.slug()).containsExactly("notes");
-        verifyNoInteractions(selector, vectorIndex);
+        verifyNoInteractions(selector, vectorIndex, reranker);
         verify(projection).setParameter("versions", List.of(7L));
     }
 
@@ -189,5 +191,90 @@ class PostgresSkillDiscoveryTest {
         verify(evidence).setParameter("versions", LongStream.rangeClosed(1, 20).boxed().toList());
         verify(evidence).setParameter("versions", List.of(21L, 22L));
         verify(selector, times(2)).select(eq(task), anyList());
+    }
+
+    @Test
+    void promotesDistantHitBeforeSelectionAndBindsCursorToRerankedOrder() {
+        var em = mock(EntityManager.class);
+        var recall = mock(Query.class);
+        var visible = mock(Query.class);
+        var evidence = mock(Query.class);
+        var projection = mock(Query.class);
+        when(em.createNativeQuery(anyString())).thenReturn(recall, visible, evidence, projection,
+                recall, visible, evidence, projection, recall, visible);
+        var rows = LongStream.rangeClosed(1, 101).mapToObj(id -> new Object[]{id, false, id}).toList();
+        var docs = LongStream.rangeClosed(1, 101).mapToObj(id -> new Object[]{id, "team", "s-" + id, "1",
+                "Name " + id, "Summary " + id, false, "Private detail " + id}).toList();
+        when(recall.getResultList()).thenReturn(rows);
+        when(visible.getResultList()).thenReturn(docs.subList(0, 100));
+        when(evidence.getResultList()).thenReturn(docs.subList(80, 100), docs.subList(79, 99));
+        when(projection.getResultList()).thenReturn(docs);
+        var reranker = mock(DiscoveryReranker.class);
+        var selector = mock(DiscoveryTaskSelector.class);
+        var reverse = java.util.stream.IntStream.range(0, 100).map(i -> 99 - i).boxed().toList();
+        var forward = java.util.stream.IntStream.range(0, 100).boxed().toList();
+        String task = "prepare agenda";
+        var input = LongStream.rangeClosed(1, 100).mapToObj(i -> "Name " + i + "\nSummary " + i).toList();
+        when(reranker.rank(task, input)).thenReturn(reverse, reverse, forward);
+        when(reranker.model()).thenReturn("test-model");
+        when(selector.select(eq(task), anyList())).thenAnswer(call -> {
+            List<DiscoveryTaskSelector.Candidate> batch = call.getArgument(1);
+            assertThat(batch).hasSize(20);
+            return List.of(new DiscoveryTaskSelector.Selection(0, batch.getFirst().documentation()));
+        });
+        var service = new PostgresFullTextQueryService(em);
+        service.enableTaskSelection(selector);
+        service.enableReranking(reranker);
+        var query = new SearchQuery(task, null, new SearchVisibilityScope("reader", Set.of(3L), Set.of(), false),
+                "relevance", 0, 1, List.of(), true, SkillSearchSource.ALL);
+
+        var first = service.discover(query, 101, null);
+        assertThat(first.hits()).singleElement().satisfies(hit -> {
+            assertThat(hit.slug()).isEqualTo("s-100");
+            assertThat(hit.evidence()).isEqualTo("Private detail 100");
+        });
+        assertThat(first.nextCursor()).startsWith("1.");
+        var second = service.discover(query, 101, first.nextCursor());
+        assertThat(second.hits()).extracting(hit -> hit.slug()).containsExactly("s-99");
+        assertThatThrownBy(() -> service.discover(query, 101, first.nextCursor()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(visible, times(3)).setParameter("versions", LongStream.rangeClosed(1, 100).boxed().toList());
+        verify(reranker, times(3)).rank(task, input);
+        verify(selector, times(2)).select(eq(task), anyList());
+    }
+
+    @Test
+    void rechecksEligibilityBeforeEachModelAndAtDelivery() {
+        var em = mock(EntityManager.class);
+        var recall = mock(Query.class);
+        var visible = mock(Query.class);
+        var evidence = mock(Query.class);
+        var projection = mock(Query.class);
+        when(em.createNativeQuery(anyString())).thenReturn(recall, visible, evidence, projection);
+        when(recall.getResultList()).thenReturn(List.of(new Object[]{1L, false}, new Object[]{2L, false},
+                new Object[]{3L, false}));
+        when(visible.getResultList()).thenReturn(List.of(
+                new Object[]{2L, "team", "s-2", "1", "Two", "B", false},
+                new Object[]{3L, "team", "s-3", "1", "Three", null, false}));
+        when(evidence.getResultList()).thenReturn(List.<Object[]>of(
+                new Object[]{3L, "team", "s-3", "1", "Three", null, false, "Plan."}));
+        when(projection.getResultList()).thenReturn(List.of());
+        var reranker = mock(DiscoveryReranker.class);
+        var selector = mock(DiscoveryTaskSelector.class);
+        String task = "create plan";
+        var allowed = List.of("Two\nB", "Three\n");
+        when(reranker.rank(task, allowed)).thenReturn(List.of(1, 0));
+        var documents = List.of(new DiscoveryTaskSelector.Candidate("Three", "Plan."));
+        when(selector.select(task, documents)).thenReturn(List.of(new DiscoveryTaskSelector.Selection(0, "Plan.")));
+        var service = new PostgresFullTextQueryService(em);
+        service.enableTaskSelection(selector);
+        service.enableReranking(reranker);
+        var query = new SearchQuery(task, null, new SearchVisibilityScope("reader", Set.of(3L), Set.of(), false),
+                "relevance", 0, 8, List.of(), true, SkillSearchSource.ALL);
+        assertThat(service.discover(query, 100, null).hits()).isEmpty();
+        verify(reranker).rank(task, allowed);
+        verify(evidence).setParameter("versions", List.of(3L, 2L));
+        verify(selector).select(task, documents);
+        verify(projection).setParameter("versions", List.of(3L));
     }
 }

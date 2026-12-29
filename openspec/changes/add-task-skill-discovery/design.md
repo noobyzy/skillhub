@@ -40,9 +40,15 @@ The registry can use a local OpenAI-compatible chat model as the final selection
 
 Use the standalone LangChain4j OpenAI chat adapter for the loopback Chat Completions endpoint. Spring AI's supported Spring Boot baseline is newer than the registry's current Boot parent. Keep the request deadline, no redirects or automatic retries, strict JSON Schema, and validation of the raw response envelope and evidence in the registry.
 
+### Optional reranking before selection
+
+The optional `skillhub.discovery.reranker.enabled` setting requires vector discovery and model selection. It leaves the existing threshold-based pair filter disabled. After fusion, refresh visibility and version eligibility, then send the task and at most 100 display names and summaries to the authenticated loopback `/v1/rerank` endpoint. Each document contains the display name, a newline and the summary. The local relay holds the upstream credential. Keep only a complete permutation of finite indexed scores, descending by score with fusion order as the tie-break. There is no score cutoff. For API requests above 100 retain the remaining fused candidates in order without sending them to the reranker.
+
+The selector sees one batch of up to 20 candidates in this new order. Keep the exact-match shortcut and recheck eligibility before the selector and at delivery. Include the reranker model and the ordered version IDs in the continuation fingerprint. Reject a changed order, including changes on recomputation during pagination. Leave the existing API, index generation and ordinary keyword search untouched.
+
 ### Continue a ranked search
 
-Keep `limit` as the page size and let each model stage consider at most one 20-candidate batch per request. If that batch fills the page, resume after the last returned version. Otherwise advance past all candidates considered. Return `nextCursor` while the window has remaining candidates, including after an empty batch. A continuation recomputes the ranked window and compares a digest bound to the query scope and ordered version IDs. A changed window is rejected so an old offset cannot silently skip or repeat entries. Eligibility is still checked live on each request, both before model input and when projecting the pinned results.
+Keep `limit` as the page size and let the final selection or pair filter consider at most one 20-candidate batch per request. If that batch fills the page, resume after the last returned version. Otherwise advance past all candidates considered. Return `nextCursor` while the window has remaining candidates, including after an empty batch. A continuation recomputes the ranked window and compares a digest bound to the query scope and ordered version IDs. A changed window is rejected so an old offset cannot silently skip or repeat entries. Eligibility is still checked live on each request, both before model input and when projecting the pinned results.
 
 ### Consumer integration
 
