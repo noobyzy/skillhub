@@ -30,6 +30,7 @@ public class DiscoveryVectorIndex {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final DiscoveryEmbeddingClient client;
+    private final DiscoveryQueryVectorCache queryCache = new DiscoveryQueryVectorCache();
     private volatile boolean initialized;
     private volatile boolean ready;
     final double threshold;
@@ -49,15 +50,29 @@ public class DiscoveryVectorIndex {
 
     String generation() { return client.generation; }
     String inputHash() { return inputHash; }
-    List<String> queryVectors(String task) {
+    List<String> queryVectors(String task, String reader) {
         if (!ready) throw new DiscoveryUnavailableException();
-        return client.queries(task);
+        long start = System.nanoTime();
+        try {
+            var result = loadVectors(task, reader);
+            long elapsed = (System.nanoTime() - start) / 1_000_000;
+            if (elapsed >= 5000) log.info("Discovery embedding slow, elapsedMs={}", elapsed);
+            return result;
+        } catch (DiscoveryUnavailableException failure) {
+            log.warn("Discovery embedding unavailable, elapsedMs={}", (System.nanoTime() - start) / 1_000_000);
+            throw failure;
+        }
+    }
+
+    private List<String> loadVectors(String task, String reader) {
+        return queryCache.get(generation(), reader, task, () -> client.queries(task));
     }
 
     private record Document(long skill, long version, String hash, String text) {}
 
     @Scheduled(fixedDelayString = "${skillhub.discovery.embedding.refresh-ms:5000}")
     public void refresh() {
+        queryCache.expire();
         try {
             if (!initialized) {
                 jdbc.execute("CREATE EXTENSION IF NOT EXISTS vector");

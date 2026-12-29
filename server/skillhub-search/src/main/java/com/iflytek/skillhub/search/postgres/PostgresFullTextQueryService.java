@@ -563,6 +563,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                 .append(taskSelector != null ? "selector" : candidateFilter != null ? "pair" : "recall").append('\0')
                 .append(query.keyword()).append('\0');
         if (reranker != null) input.append("rerank:").append(reranker.model()).append('\0');
+        if (taskSelector != null) input.append(taskSelector.model()).append('\0');
         for (Object[] candidate : candidates) input.append(candidate[0]).append(',');
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -612,7 +613,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
 
     @SuppressWarnings("unchecked")
     private List<Object[]> semanticCandidates(SearchQuery query, String eligible, int topK) {
-        List<String> vectors = vectorIndex.queryVectors(query.keyword());
+        List<String> vectors = vectorIndex.queryVectors(query.keyword(), query.visibilityScope().userId());
         var distances = new java.util.StringJoiner(", ", "LEAST(", ")");
         for (int i = 0; i < vectors.size(); i++) {
             distances.add("(e.embedding <=> CAST(:embedding" + i + " AS vector))");

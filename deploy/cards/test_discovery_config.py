@@ -12,6 +12,7 @@ class DiscoverySettingsTest(unittest.TestCase):
         env, proxy = render("https://model.example:8443/v1/", "remote-test", "local-test")
         self.assertNotIn("remote-test", env)
         self.assertIn("SKILLHUB_DISCOVERY_EMBEDDING_DIMENSIONS=512\n", env)
+        self.assertIn("SKILLHUB_DISCOVERY_SELECTOR_MODEL=qwen3.8-flash\n", env)
         self.assertNotIn("model.example", env)
         self.assertEqual(env.count("_SECRET=local-test"), 2)
         self.assertEqual(env.count("_ENDPOINT=http://127.0.0.1:981/"), 2)

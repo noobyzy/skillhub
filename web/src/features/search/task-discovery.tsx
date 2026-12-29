@@ -39,7 +39,7 @@ export function TaskDiscovery({ task, run, viewer, signedIn, locale, namespace, 
   const needsLogin = !signedIn || status === 401
   const invalidCursor = discovery.isFetchNextPageError && status === 400
   const denied = status === 403
-  const items = needsLogin || invalidCursor || denied ? [] : discovery.data?.pages.flatMap(page => page.items) ?? []
+  const items = needsLogin || denied ? [] : discovery.data?.pages.flatMap(page => page.items) ?? []
   const showMore = !needsLogin && !invalidCursor && !denied && discovery.hasNextPage
   const restart = () => void queryClient.resetQueries({ queryKey, exact: true })
 

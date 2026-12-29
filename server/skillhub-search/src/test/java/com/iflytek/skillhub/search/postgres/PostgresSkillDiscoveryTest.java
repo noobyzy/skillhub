@@ -126,7 +126,7 @@ class PostgresSkillDiscoveryTest {
         });
         String task = "提炼行动项";
         var vectorIndex = mock(DiscoveryVectorIndex.class);
-        when(vectorIndex.queryVectors(task)).thenAnswer(call -> {
+        when(vectorIndex.queryVectors(task, "reader")).thenAnswer(call -> {
             embeddingStarted.countDown();
             assertThat(lexicalStarted.await(2, TimeUnit.SECONDS)).isTrue();
             return List.of("[1,0]");

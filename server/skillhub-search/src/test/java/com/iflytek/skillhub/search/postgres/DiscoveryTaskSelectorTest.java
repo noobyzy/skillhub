@@ -95,11 +95,12 @@ class DiscoveryTaskSelectorTest {
     @Test
     void sendsOptionalCredentialAndThinkingSettingToLoopbackOnly() throws Exception {
         var authenticated = new DiscoveryTaskSelector(mapper, "http://127.0.0.1:" + server.getAddress().getPort()
-                + "/v1/chat/completions", "test-model", "relay-test", true, false);
+                + "/v1/chat/completions", "qwen3.8-flash", "relay-test", true, false);
         output.set("{\"selections\":[]}");
         assertThat(authenticated.select("Clean this spreadsheet", CANDIDATES)).isEmpty();
         assertThat(authorization.get()).isEqualTo("Bearer relay-test");
         assertThat(input.get()).doesNotContain("relay-test");
+        assertThat(mapper.readTree(input.get()).path("model").asText()).isEqualTo("qwen3.8-flash");
         assertThat(mapper.readTree(input.get()).at("/chat_template_kwargs/enable_thinking").asBoolean(true)).isFalse();
         assertThatThrownBy(() -> new DiscoveryTaskSelector(mapper, "http://example.org/v1/chat/completions",
                 "test-model", "relay-test", true, false)).isInstanceOf(IllegalArgumentException.class);

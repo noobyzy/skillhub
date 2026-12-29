@@ -59,7 +59,7 @@ it('continues an empty batch with the submitted task and appends results in orde
   expect(screen.queryByRole('button', { name: 'search.market.loadMore' })).toBeNull()
 })
 
-it('discards the old page when the registry rejects its continuation', async () => {
+it('preserves the old page until the reader restarts after an invalid cursor', async () => {
   vi.mocked(discoverSkills).mockResolvedValueOnce({ items: [note], nextCursor: 'old' })
     .mockRejectedValueOnce(new ApiError('Search changed', 400))
     .mockResolvedValueOnce({ items: [] })
@@ -67,11 +67,22 @@ it('discards the old page when the registry rejects its continuation', async () 
   await screen.findByText('team/notes@1.0.2')
   fireEvent.click(screen.getByRole('button', { name: 'search.market.loadMore' }))
   expect((await screen.findByRole('alert')).textContent).toBe('search.discovery.restart')
-  expect(screen.queryByText('team/notes@1.0.2')).toBeNull()
+  expect(screen.getByText('team/notes@1.0.2')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'search.market.loadMore' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'search.source.retry' }))
   await screen.findByText('search.noResults')
+  expect(screen.queryByText('team/notes@1.0.2')).toBeNull()
   expect(vi.mocked(discoverSkills).mock.calls[2]?.[0]).not.toHaveProperty('cursor')
+})
+
+it.each([401, 403])('hides previously loaded results after an access error %i', async (status) => {
+  vi.mocked(discoverSkills).mockResolvedValueOnce({ items: [note], nextCursor: 'more' })
+    .mockRejectedValueOnce(new ApiError('Access denied', status))
+  renderResults()
+  await screen.findByText('team/notes@1.0.2')
+  fireEvent.click(screen.getByRole('button', { name: 'search.market.loadMore' }))
+  await screen.findByText(status === 401 ? 'search.discovery.login' : 'search.discovery.denied')
+  expect(screen.queryByText('team/notes@1.0.2')).toBeNull()
 })
 
 it('renders a 200-character evidence quote in full with the localized reason', async () => {

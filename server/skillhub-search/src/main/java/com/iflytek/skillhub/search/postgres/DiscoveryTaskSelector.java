@@ -11,6 +11,8 @@ import java.util.BitSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -25,6 +27,7 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = {"skillhub.discovery.enabled", "skillhub.discovery.selector.enabled"}, havingValue = "true")
 class DiscoveryTaskSelector {
+    private static final Logger log = LoggerFactory.getLogger(DiscoveryTaskSelector.class);
     static final int WINDOW = 20;
     private static final int REQUESTED_QUOTE_LENGTH = 160;
     // Some providers return a slightly longer verbatim phrase despite the schema limit.
@@ -84,8 +87,25 @@ class DiscoveryTaskSelector {
                 .build();
     }
 
+    String model() {
+        return modelName;
+    }
+
     List<Selection> select(String task, List<Candidate> candidates) {
         if (candidates.isEmpty()) return List.of();
+        long start = System.nanoTime();
+        try {
+            var result = requestSelections(task, candidates);
+            long elapsed = (System.nanoTime() - start) / 1_000_000;
+            if (elapsed >= 5000) log.info("Discovery selector slow, elapsedMs={}", elapsed);
+            return result;
+        } catch (DiscoveryUnavailableException failure) {
+            log.warn("Discovery selector unavailable, elapsedMs={}", (System.nanoTime() - start) / 1_000_000);
+            throw failure;
+        }
+    }
+
+    private List<Selection> requestSelections(String task, List<Candidate> candidates) {
         try {
             var presented = new ArrayList<Map<String, Object>>(candidates.size());
             for (int i = 0; i < candidates.size(); i++) {
