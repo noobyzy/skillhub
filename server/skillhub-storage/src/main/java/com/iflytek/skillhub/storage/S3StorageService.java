@@ -71,6 +71,16 @@ public class S3StorageService implements ObjectStorageService {
         return prefix + key;
     }
 
+    @Override
+    public Optional<String> installationDirectory(String manifestKey) {
+        if (!properties.isExposeObsDirectory() || manifestKey == null
+                || !manifestKey.endsWith("/SKILL.md") || !manifestKey.startsWith("skills/")) {
+            return Optional.empty();
+        }
+        String path = objectKey(manifestKey);
+        return Optional.of("obs://" + properties.getBucket() + "/" + path.substring(0, path.lastIndexOf('/') + 1));
+    }
+
     @PostConstruct
     void init() {
         ApacheHttpClient.Builder httpClientBuilder = ApacheHttpClient.builder()

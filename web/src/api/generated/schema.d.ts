@@ -16786,6 +16786,7 @@ export interface components {
             manifestJson?: string;
             complianceSnapshot?: components["schemas"]["ComplianceSnapshotResponse"];
             githubSource?: components["schemas"]["GithubSkillSourceResponse"];
+            obsDirectory?: string;
         };
         UpstreamTag: {
             /** @enum {string} */

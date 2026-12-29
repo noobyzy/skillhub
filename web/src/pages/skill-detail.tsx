@@ -1470,6 +1470,8 @@ export function SkillDetailPage() {
               <p className="text-sm text-muted-foreground">{t('skillDetail.archivedInstallHint')}</p>
             )}
             <InstallCommand analyticsId="skill.command.copy" skillId={skill.id} restricted={skill.visibility !== 'PUBLIC'}
+              obsDirectory={!versionDetailError && selectedVersionDetail?.id === selectedVersionEntry.id
+                && selectedVersionDetail.version === selectedVersionEntry.version ? selectedVersionDetail.obsDirectory : undefined}
               namespace={namespace}
               slug={slug}
               version={selectedVersionEntry.version} skillhubAnalyticsId="skill.command.skillhub.select" clawhubAnalyticsId="skill.command.clawhub.select"

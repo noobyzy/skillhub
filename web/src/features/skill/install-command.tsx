@@ -1,6 +1,6 @@
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, Copy } from 'lucide-react'
+import { Check, Copy, FolderOpen } from 'lucide-react'
 import { Button } from '@/shared/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
@@ -10,6 +10,7 @@ const CommandDownload = lazy(() => import('./command-download').then(module => (
 
 interface InstallCommandProps {
   skillId?: number
+  obsDirectory?: string | null
   restricted?: boolean
   analyticsId?: string
   skillhubAnalyticsId?: string
@@ -105,7 +106,43 @@ function CommandBlock({ command, analyticsId }: CommandBlockProps) {
   )
 }
 
-export function InstallCommand({ namespace, slug, version, skillId, restricted, analyticsId, skillhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
+function ObsDirectory({ uri }: { uri: string }) {
+  const { t } = useTranslation()
+  const [copied, copy] = useCopyToClipboard()
+  const [failed, setFailed] = useState(false)
+
+  const handleCopy = async () => {
+    setFailed(false)
+    try {
+      await copy(uri)
+    } catch {
+      setFailed(true)
+    }
+  }
+
+  return (
+    <section aria-label={t('skillDetail.obsDirectory')} className="min-w-0 space-y-1.5 border-t border-border/60 pt-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex items-center gap-1.5 text-sm font-medium">
+          <FolderOpen aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+          {t('skillDetail.obsDirectory')}
+        </h3>
+        <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 px-2 text-xs"
+          onClick={handleCopy} aria-label={t(copied ? 'copyButton.copied' : 'skillDetail.copyObsDirectory')}>
+          {copied ? <Check aria-hidden="true" size={14} /> : <Copy aria-hidden="true" size={14} />}
+          <span aria-live="polite">{t(copied ? 'copyButton.copied' : 'copyButton.copy')}</span>
+        </Button>
+      </div>
+      <code dir="ltr" className="block select-all break-all rounded-lg bg-muted/50 px-3 py-2.5 font-mono text-[13px] leading-5 text-foreground">
+        {uri}
+      </code>
+      {failed && <p role="alert" className="text-xs text-destructive">{t('skillDetail.obsCopyFailed')}</p>}
+      <p className="text-xs leading-5 text-muted-foreground">{t('skillDetail.obsDirectoryHint')}</p>
+    </section>
+  )
+}
+
+export function InstallCommand({ namespace, slug, version, skillId, obsDirectory, restricted, analyticsId, skillhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
   const { t } = useTranslation()
   const baseUrl = useMemo(() => getBaseUrl(), [])
   const clawhubCommand = useMemo(() => buildInstallCommand(namespace, slug, baseUrl), [baseUrl, namespace, slug])
@@ -138,6 +175,7 @@ export function InstallCommand({ namespace, slug, version, skillId, restricted, 
       <TabsContent value="clawhub">
         <CommandBlock analyticsId={analyticsId} command={clawhubCommand} />
       </TabsContent>
+      {obsDirectory && <ObsDirectory key={obsDirectory} uri={obsDirectory} />}
     </Tabs>
   )
 }

@@ -465,6 +465,7 @@ export interface SkillVersion {
 }
 
 export interface SkillVersionDetail {
+  obsDirectory?: components['schemas']['SkillVersionDetailResponse']['obsDirectory'] | null
   id: number
   version: string
   status: string

@@ -170,7 +170,8 @@ public class SkillQueryService {
             Long totalSize,
             java.time.Instant publishedAt,
             String parsedMetadataJson,
-            String manifestJson
+            String manifestJson,
+            String obsDirectory
     ) {}
 
     public record SkillVersionCompareDTO(
@@ -429,8 +430,19 @@ public class SkillQueryService {
                 skillVersion.getTotalSize(),
                 skillVersion.getPublishedAt(),
                 skillVersion.getParsedMetadataJson(),
-                skillVersion.getManifestJson()
+                skillVersion.getManifestJson(),
+                installationDirectory(skill, skillVersion)
         );
+    }
+
+    private String installationDirectory(Skill skill, SkillVersion version) {
+        if (skill.getStatus() != SkillStatus.ACTIVE || !SkillInstallability.isInstallableVersion(version)) {
+            return null;
+        }
+        return skillFileRepository.findByVersionIdAndFilePath(version.getId(), "SKILL.md")
+                .map(SkillFile::getStorageKey)
+                .flatMap(objectStorageService::installationDirectory)
+                .orElse(null);
     }
 
     public SkillVersionCompareDTO compareVersions(

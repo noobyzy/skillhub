@@ -99,6 +99,22 @@ class S3StoragePrefixTest {
     }
 
     @Test
+    void obsLocationRequiresOptInAndUsesThePhysicalManifestParent() {
+        properties.setBucket("example");
+        properties.setPrefix("team/registry");
+        var storage = storage();
+        String key = "skills/34/157/SKILL.md";
+        assertThat(storage.installationDirectory(key)).isEmpty();
+        properties.setExposeObsDirectory(true);
+        assertThat(storage.installationDirectory(key)).contains("obs://example/team/registry/skills/34/157/");
+        assertThat(storage.installationDirectory("packages/34/157/bundle.zip")).isEmpty();
+        assertThat(storage.installationDirectory("skills/34/157/README.md")).isEmpty();
+        properties.setPrefix("");
+        assertThat(storage.installationDirectory(key)).contains("obs://example/skills/34/157/");
+        verifyNoInteractions(client);
+    }
+
+    @Test
     void signsPrefixedPathsAtBothEndpoints() {
         properties.setPrefix("org/app");
         properties.setEndpoint("https://internal.example.org");

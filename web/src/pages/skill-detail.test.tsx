@@ -198,7 +198,7 @@ vi.mock('@/features/skill/file-tree', () => ({
 }))
 
 vi.mock('@/features/skill/install-command', () => ({
-  InstallCommand: () => <div>install</div>,
+  InstallCommand: ({ obsDirectory }: { obsDirectory?: string }) => <div>install{obsDirectory && <code>{obsDirectory}</code>}</div>,
   isPortableSkillVersion: () => true,
 }))
 
@@ -1132,6 +1132,26 @@ describe('SkillDetailPage', () => {
     expect(screen.queryByText('skillDetail.versionUnavailable')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'skillDetail.instructionsRetry' }))
     expect(refetch).toHaveBeenCalledOnce()
+  })
+
+  it('only shows the OBS directory belonging to the selected installable version', () => {
+    const current = { id: 10, version: '1.0.0', status: 'PUBLISHED', downloadAvailable: true }
+    const older = { id: 11, version: '0.9.0', status: 'PUBLISHED', downloadAvailable: true }
+    const currentUri = 'obs://example/registry/skills/1/10/'
+    const oldUri = 'obs://example/registry/skills/1/11/'
+    useSkillVersionsMock.mockReturnValue({ data: [current, older] })
+    useSkillVersionDetailMock.mockReturnValue({ data: { ...current, obsDirectory: currentUri } })
+    const { rerender } = render(<SkillDetailPage />)
+    expect(screen.getByText(currentUri)).toBeTruthy()
+    searchMock.value.version = older.version
+    rerender(<SkillDetailPage />)
+    expect(screen.queryByText(currentUri)).toBeNull()
+    useSkillVersionDetailMock.mockReturnValue({ data: { ...older, obsDirectory: oldUri } })
+    rerender(<SkillDetailPage />)
+    expect(screen.getByText(oldUri)).toBeTruthy()
+    useSkillVersionsMock.mockReturnValue({ data: [current, { ...older, downloadAvailable: false }] })
+    rerender(<SkillDetailPage />)
+    expect(screen.queryByText(oldUri)).toBeNull()
   })
 
   it('restores overview focus after the selected version finishes loading', () => {

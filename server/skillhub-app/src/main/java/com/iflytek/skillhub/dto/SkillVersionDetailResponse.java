@@ -14,5 +14,6 @@ public record SkillVersionDetailResponse(
         String manifestJson,
         ComplianceSnapshotResponse complianceSnapshot,
         // Present only for published GitHub-synced versions.
-        GithubSkillSourceResponse githubSource
+        GithubSkillSourceResponse githubSource,
+        String obsDirectory
 ) {}

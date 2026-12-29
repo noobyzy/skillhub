@@ -156,4 +156,16 @@ describe('install-command', () => {
     expect(html).toContain('npx @astron-team/skillhub@latest install @team-alpha/meeting-minutes-generator --version 2.0.0 --registry https://app.example.com')
     expect(html).not.toContain('npx clawhub install team-alpha--meeting-minutes-generator --registry https://app.example.com')
   })
+
+  it('shows the provided OBS directory separately from the installation command', () => {
+    setMockWindow('https://app.example.com')
+    const uri = 'obs://example/team/skills/7/42/'
+    const target = { namespace: 'team', slug: 'demo', version: '1.2.0' }
+    const html = renderToStaticMarkup(createElement(InstallCommand, { ...target, obsDirectory: uri }))
+    expect(html).toContain('skillDetail.copyObsDirectory')
+    expect(html).toContain(uri)
+    expect(html).not.toContain(uri + 'SKILL.md')
+    expect(html).toContain('install @team/demo --version 1.2.0 --registry https://app.example.com')
+    expect(renderToStaticMarkup(createElement(InstallCommand, target))).not.toContain('skillDetail.obsDirectory')
+  })
 })

@@ -12,6 +12,7 @@ public class S3StorageProperties {
     private String publicEndpoint;
     private String bucket = "skillhub";
     private String prefix = "";
+    private boolean exposeObsDirectory;
     private String accessKey;
     private String secretKey;
     private String region = "us-east-1";
@@ -30,6 +31,8 @@ public class S3StorageProperties {
     public void setPublicEndpoint(String publicEndpoint) { this.publicEndpoint = publicEndpoint; }
     public String getBucket() { return bucket; }
     public void setBucket(String bucket) { this.bucket = bucket; }
+    public boolean isExposeObsDirectory() { return exposeObsDirectory; }
+    public void setExposeObsDirectory(boolean value) { this.exposeObsDirectory = value; }
     public String getPrefix() { return prefix; }
 
     /** An empty prefix preserves existing bucket-root deployments. Never silently fall back to root. */

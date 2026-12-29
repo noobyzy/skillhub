@@ -18,6 +18,11 @@ public interface ObjectStorageService {
     ObjectMetadata getMetadata(String key);
     String generatePresignedUrl(String key, Duration expiry, String downloadFilename);
 
+    /** Optional installation location. Never include credentials or a signed URL. */
+    default Optional<String> installationDirectory(String manifestKey) {
+        return Optional.empty();
+    }
+
     default Optional<PresignedUpload> presignPut(String key, Duration expiry) {
         return Optional.empty();
     }

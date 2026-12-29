@@ -786,6 +786,12 @@ class SkillQueryServiceTest {
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
         when(skillVersionRepository.findBySkillIdAndVersion(1L, version)).thenReturn(Optional.of(skillVersion));
 
+        skillVersion.setDownloadReady(true);
+        var manifest = new SkillFile(10L, "SKILL.md", 101L, "text/markdown", "hash", "skills/1/10/SKILL.md");
+        when(skillFileRepository.findByVersionIdAndFilePath(10L, "SKILL.md")).thenReturn(Optional.of(manifest));
+        when(objectStorageService.installationDirectory("skills/1/10/SKILL.md"))
+                .thenReturn(Optional.of("obs://example/skills/1/10/"));
+
         SkillQueryService.SkillVersionDetailDTO result = service.getVersionDetail(
                 namespaceSlug,
                 skillSlug,
@@ -794,6 +800,7 @@ class SkillQueryServiceTest {
                 userNsRoles
         );
 
+        assertEquals("obs://example/skills/1/10/", result.obsDirectory());
         assertEquals("{\"name\":\"test-skill\"}", result.parsedMetadataJson());
         assertEquals("[{\"path\":\"SKILL.md\"}]", result.manifestJson());
     }
@@ -1608,6 +1615,8 @@ class SkillQueryServiceTest {
                 userNsRoles
         );
 
+        assertNull(result.obsDirectory());
+        verifyNoInteractions(skillFileRepository, objectStorageService);
         assertEquals("PENDING_REVIEW", result.status());
         assertEquals("{\"name\":\"test-skill\"}", result.parsedMetadataJson());
     }
