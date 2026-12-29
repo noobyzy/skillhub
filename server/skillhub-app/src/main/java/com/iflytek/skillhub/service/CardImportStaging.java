@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -88,6 +89,7 @@ public class CardImportStaging {
                 }
                 if (!HexFormat.of().formatHex(hash.digest()).equalsIgnoreCase(expected)
                         || out.length() != offset + chunk.getSize()) throw invalid("SHA-256");
+                Files.setLastModifiedTime(dir, java.nio.file.attribute.FileTime.from(Instant.now()));
                 return out.length();
             } catch (Exception e) {
                 out.setLength(offset);
@@ -98,7 +100,10 @@ public class CardImportStaging {
 
     public synchronized List<Item> prepare(String user, UUID batch) throws IOException {
         Path dir = folder(user, batch);
-        if (plans.containsKey(dir)) return plans.get(dir);
+        if (plans.containsKey(dir)) {
+            Files.setLastModifiedTime(dir, java.nio.file.attribute.FileTime.from(Instant.now()));
+            return plans.get(dir);
+        }
         if (!Files.isRegularFile(part(dir,"archive")) || !Files.isRegularFile(part(dir,"cards"))) {
             throw invalid("archive + cards");
         }
@@ -106,9 +111,13 @@ public class CardImportStaging {
         FileSystemUtils.deleteRecursively(work);
         Files.createDirectories(work);
         try {
-            JsonNode document = json.readTree(part(dir,"cards").toFile());
+            JsonNode document = json.readerFor(JsonNode.class)
+                    .with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readValue(part(dir,"cards").toFile());
             if (document == null || !document.path("cards").isObject() || document.path("cards").isEmpty()
-                    || document.path("total_skills").asInt(document.path("cards").size()) != document.path("cards").size()) {
+                    || (document.has("total_skills") && (!document.get("total_skills").isIntegralNumber()
+                    || document.get("total_skills").asLong() != document.path("cards").size()))) {
                 throw invalid("cards / total_skills");
             }
             Map<String,ObjectNode> cards = new TreeMap<>();
@@ -135,6 +144,9 @@ public class CardImportStaging {
             plans.put(dir, List.copyOf(result));
             Files.setLastModifiedTime(dir, java.nio.file.attribute.FileTime.from(Instant.now()));
             return plans.get(dir);
+        } catch (DomainBadRequestException e) {
+            FileSystemUtils.deleteRecursively(work);
+            throw e;
         } catch (IllegalArgumentException | IOException e) {
             FileSystemUtils.deleteRecursively(work);
             throw invalid("tar.gz / JSON");
@@ -159,8 +171,8 @@ public class CardImportStaging {
         }
     }
 
-    private Map<String,Staged> extract(Path archive, Path work) throws IOException {
-        Map<String,Staged> entries = new TreeMap<>();
+    private NavigableMap<String,Staged> extract(Path archive, Path work) throws IOException {
+        NavigableMap<String,Staged> entries = new TreeMap<>();
         try (var in = new TarArchiveInputStream(new GZIPInputStream(
                 new BufferedInputStream(Files.newInputStream(archive))))) {
             for (var entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
@@ -182,14 +194,14 @@ public class CardImportStaging {
         return entries;
     }
 
-    private Item buildItem(String ref, ObjectNode card, Map<String,Staged> all, Set<String> slugs) throws IOException {
+    private Item buildItem(String ref, ObjectNode card, NavigableMap<String,Staged> all, Set<String> slugs) throws IOException {
         String document = ref.split("::", 2)[1];
         String prefix = document.substring(0, document.lastIndexOf('/') + 1);
         if (!all.containsKey(document)) throw invalid(ref);
         List<PackageEntry> files = new ArrayList<>();
         Map<String,String> hashes = new TreeMap<>();
-        for (var pair : all.entrySet()) {
-            if (!pair.getKey().startsWith(prefix)) continue;
+        for (var pair : all.tailMap(prefix, true).entrySet()) {
+            if (!pair.getKey().startsWith(prefix)) break;
             String name = pair.getKey().substring(prefix.length());
             Staged file = pair.getValue();
             String mime = URLConnection.guessContentTypeFromName(name);

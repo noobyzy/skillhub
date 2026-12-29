@@ -8,6 +8,7 @@
       "no": "서비스 URL, API 키 또는 토큰 설정 방법은 스킬 지침을 확인하세요.",
       "unknown": "설정 요구 사항이 표시되지 않았습니다."
     },
+    "configuration": "사용 전 설정",
     "systems": "운영 체제",
     "limited": "일부 지원",
     "unrestricted": "제한 사항 미표기",

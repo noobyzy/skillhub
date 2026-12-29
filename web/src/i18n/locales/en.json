@@ -8,6 +8,7 @@
       "no": "See instructions for the required service URL, API key or token.",
       "unknown": "Setup requirements were not provided."
     },
+    "configuration": "Setup",
     "systems": "Operating systems",
     "limited": "Limited support",
     "unrestricted": "No stated restrictions",

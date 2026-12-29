@@ -107,6 +107,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/skills/*/*/tags/*/file"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/labels"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/labels/capabilities"),
+            RouteAuthorizationPolicy.roles(null, "/api/web/card-imports/**", "SUPER_ADMIN"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/command-download"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/skills/*/*/versions/*/command"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/skills"),

@@ -8,6 +8,7 @@
       "no": "使用前需配置服务地址、API 密钥或令牌等，具体要求见技能指令。",
       "unknown": "卡片未标注是否需要额外配置。"
     },
+    "configuration": "使用前配置",
     "systems": "操作系统",
     "limited": "系统受限",
     "unrestricted": "未标明限制",

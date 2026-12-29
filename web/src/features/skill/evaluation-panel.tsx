@@ -105,7 +105,7 @@ export function EvaluationPanel({ card }: { card: Evaluation }) {
   return <div className="evaluation space-y-5">
     <Card className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b pb-4">
-        <Readiness value={card.readiness} />
+        <h3>{t('evaluation.configuration')}</h3>
         <p className="text-sm text-muted-foreground">{t(`evaluation.hint.${card.readiness}`)}</p>
       </div>
       <div className="evaluation-split">
@@ -136,10 +136,10 @@ export function EvaluationPanel({ card }: { card: Evaluation }) {
           <DialogContent>
             <DialogHeader><DialogTitle>{t('evaluation.rubric')}</DialogTitle></DialogHeader>
             {['Good','Average','Poor'].map((key,i) => <p key={key}><strong className={colors[3-i]}>{key} · {3-i}/3</strong>{' '}{t(`evaluation.scores.${key}`)}</p>)}
-            <p className="text-sm text-muted-foreground">{t('evaluation.separate')}</p>
           </DialogContent>
         </Dialog>
       </div>
+      <p className="mb-4 text-sm leading-6 text-muted-foreground">{t('evaluation.separate')}</p>
       <div className="eval-quality">{card.quality.map(item =>
         <details key={item.field} className="rounded-md border p-3">
           <summary>

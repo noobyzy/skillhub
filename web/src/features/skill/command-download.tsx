@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { fetchJson } from '@/api/client'
 import type { components } from '@/api/generated/schema'
+import { resolvePublicRegistryUrl } from '@/shared/lib/registry-url'
 import { Button } from '@/shared/ui/button'
 import { useAuth } from '@/features/auth/use-auth'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
@@ -16,7 +17,13 @@ function route(target: Target) {
 
 export function downloadLine(origin: string, target: Target, data: Download) {
   if (!/^[\p{L}\p{N}\p{So}-]+$/u.test(target.slug) || !/^[a-f0-9]{64}$/.test(data.sha256 ?? '')
-      || !Number.isSafeInteger(target.skillId) || !/^https?:\/\/[\w.:[\]-]+$/.test(origin)) return ''
+      || !Number.isSafeInteger(target.skillId) || !/^https?:\/\/[\w.:[\]-]+(?:\/[\w.-]+)*$/.test(origin)) return ''
+  let hostname
+  try {
+    const url = new URL(origin)
+    if (origin.split('/').some(part => part === '..' || part === '.')) return ''
+    hostname = url.hostname.replace(/^\[|\]$/g, '')
+  } catch { return '' }
   if (target.restricted && (!origin.startsWith('https://') || !/^[\w-]{43}$/.test(data.ticket ?? ''))) return ''
   const path = target.restricted ? '/api/web/command-download' : `${route(target)}/download?skillId=${target.skillId}`
   if (path.includes("'")) return ''
@@ -24,7 +31,7 @@ export function downloadLine(origin: string, target: Target, data: Download) {
   // A self-hosted registry may pin the actual TLS key instead of relying on a public CA.
   const pin = data.pinnedPublicKey
   if (pin && !/^sha256\/\/[A-Za-z0-9+/]{43}=$/.test(pin)) return ''
-  const tls = pin && origin.startsWith('https://') ? ` --insecure --pinnedpubkey '${pin}'` : ''
+  const tls = pin && origin.startsWith('https://') ? ` --noproxy '${hostname}' --insecure --pinnedpubkey '${pin}'` : ''
   return `(set -eu; d='./${target.slug}'; test ! -e "$d" && test ! -L "$d" || exit 1; w=$(mktemp -d ./.skillhub.XXXXXXXX); trap 'rm -rf -- "$w"' EXIT; curl -q -fsS${tls}${header} '${origin}${path}' -o "$w/skill.zip"; printf '%s  %s\\n' '${data.sha256}' "$w/skill.zip" | sha256sum -c -; unzip -q "$w/skill.zip" -d "$w/content"; mv -Tn -- "$w/content" "$d"; test ! -e "$w/content")`
 }
 
@@ -39,7 +46,8 @@ export function CommandDownload(target: Target) {
     }),
     refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 0, retry: false,
   })
-  const line = request.data && !request.isFetching ? downloadLine(window.location.origin,target,request.data) : ''
+  const origin = resolvePublicRegistryUrl(window.__SKILLHUB_RUNTIME_CONFIG__?.appBaseUrl, window.location.origin)
+  const line = request.data && !request.isFetching ? downloadLine(origin,target,request.data) : ''
   return <div className="min-w-0 space-y-3 text-sm">
     {request.isFetching ? <p role="status">{t('common.loading')}</p> : line ? <>
       <div className="flex min-w-0 items-center gap-2 rounded-md border bg-muted/50 p-2">

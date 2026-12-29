@@ -953,7 +953,7 @@ export function SkillDetailPage() {
             <ArrowLeft className="h-4 w-4" />
             {t('skillDetail.back')}
           </Button>
-          <div className="flex items-center gap-3 mb-1">
+          <div className="flex flex-wrap items-center gap-3 mb-1">
             <NamespaceBadge type="GLOBAL" name={namespace} />
             {skill.status && (
               <span className={cn(
@@ -981,6 +981,7 @@ export function SkillDetailPage() {
                 {skill.visibility === 'NAMESPACE_ONLY' && t('publish.visibilityOptions.namespaceOnly')}
               </span>
             )}
+            {evaluation && <Readiness value={evaluation.readiness} />}
             {isReviewFlowPending && (
               <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                 {t('skillDetail.versionStatusPendingReview')}
@@ -1011,7 +1012,6 @@ export function SkillDetailPage() {
               </div>
             </div>
           )}
-          {evaluation && <Readiness value={evaluation.readiness} />}
           {selectedSummary && (
             <p className="text-lg text-muted-foreground leading-relaxed">{selectedSummary}</p>
           )}

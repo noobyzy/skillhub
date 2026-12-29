@@ -17,6 +17,14 @@ describe('download command', () => {
     expect(downloadLine('https://server',target,{...info,pinnedPublicKey:'bad'})).toBe('')
     expect(downloadLine('https://server',target,{...info,sha256:'bad'})).toBe('')
   })
+  it('respects subpaths and bypasses proxies only for a pinned registry host', () => {
+    const line = downloadLine('https://registry:82/skills',target,{...info,pinnedPublicKey:'sha256//'+'A'.repeat(43)+'='})
+    expect(line).toContain("--noproxy 'registry'")
+    expect(line).toContain('https://registry:82/skills/api/web/command-download')
+    expect(downloadLine('https://server/../site',target,info)).toBe('')
+    expect(downloadLine('https://server/prefix;exit',target,info)).toBe('')
+    expect(downloadLine('https://registry',target,info)).not.toContain('--insecure')
+  })
   it('uses an exact, credential-free path for public versions', () => {
     const line = downloadLine('https://server',{...target,restricted:false},info)
     expect(line).toContain('/skills/example/demo/versions/1.2/download?skillId=42')

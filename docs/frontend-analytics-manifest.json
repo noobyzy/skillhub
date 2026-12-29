@@ -881,7 +881,7 @@
     {"file":"web/src/pages/skill-detail.tsx","line":929,"host":"Button","prop":"data-analytics-id","event":"click","ids":["skill.version.latest"]},
     {"file":"web/src/pages/skill-detail.tsx","line":942,"host":"div","prop":"data-analytics-id","event":"structural","ids":["skill.detail.render"]},
     {"file":"web/src/pages/skill-detail.tsx","line":947,"host":"Button","prop":"data-analytics-id","event":"click","ids":["skill.detail.back"]},
-    {"file":"web/src/pages/skill-detail.tsx","line":998,"host":"CopyButton","prop":"analyticsId","event":"click","ids":["skill.coordinate.copy"]},
+    {"file":"web/src/pages/skill-detail.tsx","line":999,"host":"CopyButton","prop":"analyticsId","event":"click","ids":["skill.coordinate.copy"]},
     {"file":"web/src/pages/skill-detail.tsx","line":1021,"host":"Link","prop":"data-analytics-id","event":"click","ids":["search.label.open"]},
     {"file":"web/src/pages/skill-detail.tsx","line":1061,"host":"Button","prop":"data-analytics-id","event":"click","ids":["skill.version.latest"]},
     {"file":"web/src/pages/skill-detail.tsx","line":1068,"host":"TabsTrigger","prop":"data-analytics-id","event":"click","ids":["skill.overview.tab"]},
