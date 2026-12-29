@@ -18,9 +18,9 @@ class BuiltinSkillPublicationServiceTest {
         when(publish.publishFromEntries(anyString(), anyList(), anyString(), any(), anySet(), anyBoolean())).thenReturn(result);
         var definition = mock(LabelDefinition.class);
         when(definition.getType()).thenReturn(LabelType.RECOMMENDED);
-        when(definitions.findBySlug("productivity")).thenReturn(Optional.of(definition));
+        when(definitions.findBySlug("knowledge-work")).thenReturn(Optional.of(definition));
         assertThat(service.publishFromEntries("global", List.of(), "builtin-skill-publisher", SkillVisibility.PUBLIC, Set.of("SUPER_ADMIN"), true)).isSameAs(result);
-        verify(labels).attachLabel(12L, "productivity", "builtin-skill-publisher", Map.of(), Set.of("SUPER_ADMIN"));
+        verify(labels).attachLabel(12L, "knowledge-work", "builtin-skill-publisher", Map.of(), Set.of("SUPER_ADMIN"));
     }
     @Test void versionUpgradeNeverRestoresManuallyRemovedLabel() {
         when(publish.publishFromEntries(anyString(), anyList(), anyString(), any(), anySet(), anyBoolean()))
@@ -33,7 +33,7 @@ class BuiltinSkillPublicationServiceTest {
                 .thenReturn(new SkillPublishService.PublishResult(12L, "meeting-note-summarizer", null, true));
         var definition = mock(LabelDefinition.class);
         when(definition.getType()).thenReturn(LabelType.PRIVILEGED);
-        when(definitions.findBySlug("productivity")).thenReturn(Optional.of(definition));
+        when(definitions.findBySlug("knowledge-work")).thenReturn(Optional.of(definition));
         service.publishFromEntries("global", List.of(), "builtin-skill-publisher", SkillVisibility.PUBLIC, Set.of("SUPER_ADMIN"), true);
         verifyNoInteractions(labels);
     }

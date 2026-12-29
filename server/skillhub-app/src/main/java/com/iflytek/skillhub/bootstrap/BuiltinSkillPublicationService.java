@@ -33,12 +33,13 @@ public class BuiltinSkillPublicationService {
     }
     static String defaultLabel(String slug) {
         return switch (slug) {
-            case "meeting-note-summarizer", "daily-standup-journal", "time-blocking-scheduler" -> "productivity";
-            case "frontend-design", "diagram-maker", "documentation-writer" -> "development";
-            case "study-strategy-selector", "retrieval-practice-generator", "exam-ready" -> "learning";
-            case "storytelling-advisor", "linkedin-post-formatter", "zero-slop" -> "writing";
-            case "cue-omni-reader", "ai-claim-checker", "decision-matrix" -> "research";
-            case "agentguard", "plugin-scanner" -> "security";
+            case "meeting-note-summarizer", "daily-standup-journal", "time-blocking-scheduler" -> "knowledge-work";
+            case "frontend-design", "diagram-maker" -> "frontend";
+            case "documentation-writer" -> "code";
+            case "study-strategy-selector", "retrieval-practice-generator", "exam-ready" -> "knowledge-work";
+            case "storytelling-advisor", "linkedin-post-formatter", "zero-slop" -> "knowledge-work";
+            case "cue-omni-reader", "ai-claim-checker", "decision-matrix" -> "knowledge-work";
+            case "agentguard", "plugin-scanner" -> "code";
             default -> null;
         };
     }
