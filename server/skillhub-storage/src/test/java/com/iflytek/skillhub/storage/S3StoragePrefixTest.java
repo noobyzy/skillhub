@@ -67,6 +67,26 @@ class S3StoragePrefixTest {
     }
 
     @Test
+    void listingStripsOnlyTheConfiguredPrefixAndTraversesPages() {
+        properties.setPrefix("skillhub");
+        when(client.listObjectsV2(any(ListObjectsV2Request.class)))
+                .thenReturn(ListObjectsV2Response.builder().isTruncated(true).nextContinuationToken("next")
+                        .contents(S3Object.builder().key("skillhub/skills/1/a").size(5L).build()).build())
+                .thenReturn(ListObjectsV2Response.builder().isTruncated(false)
+                        .contents(S3Object.builder().key("skillhub/skills/1/b").size(6L).build()).build());
+        assertThat(storage().listedKeys("skills/1/", 2)).containsExactlyInAnyOrder("skills/1/a", "skills/1/b");
+        verify(client, times(2)).listObjectsV2(
+                argThat((ListObjectsV2Request r) -> "skillhub/skills/1/".equals(r.prefix())));
+    }
+
+    @Test
+    void missingListPermissionLeavesIndividualLookupsAvailable() {
+        when(client.listObjectsV2(any(ListObjectsV2Request.class)))
+                .thenThrow(S3Exception.builder().statusCode(403).build());
+        assertThat(storage().listedKeys("skills/1/", 2)).isEmpty();
+    }
+
+    @Test
     void rejectsTraversalBeforeSendingARequest() {
         properties.setPrefix("skillhub/");
         var storage = storage();

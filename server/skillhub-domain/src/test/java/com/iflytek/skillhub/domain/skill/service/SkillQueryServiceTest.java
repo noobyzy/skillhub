@@ -541,6 +541,33 @@ class SkillQueryServiceTest {
     }
 
     @Test
+    void fileListOnlyReturnsRecordedFilesAndChecksMisses() throws Exception {
+        Namespace namespace = new Namespace("demo", "Test NS", "user-1");
+        setId(namespace, 1L);
+        Skill skill = new Skill(1L, "demo", "user-100", SkillVisibility.PUBLIC);
+        setId(skill, 2L);
+        skill.setStatus(SkillStatus.ACTIVE);
+        SkillVersion version = new SkillVersion(2L, "1.0.0", "user-100");
+        setId(version, 3L);
+        version.setStatus(SkillVersionStatus.PUBLISHED);
+        var first = new SkillFile(3L, "a.md", 1L, "text/plain", "h", "skills/2/3/a.md");
+        var missing = new SkillFile(3L, "b.md", 1L, "text/plain", "h", "skills/2/3/b.md");
+        var legacy = new SkillFile(3L, "c.md", 1L, "text/plain", "h", "legacy/c.md");
+        when(namespaceRepository.findBySlug("demo")).thenReturn(Optional.of(namespace));
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(skill));
+        when(skillVersionRepository.findBySkillIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+        when(skillFileRepository.findByVersionId(3L)).thenReturn(List.of(first, missing, legacy));
+        when(objectStorageService.listedKeys("skills/2/3/", 3))
+                .thenReturn(Set.of("skills/2/3/a.md", "skills/2/3/unrecorded"));
+        when(objectStorageService.exists(missing.getStorageKey())).thenReturn(false);
+        when(objectStorageService.exists("legacy/c.md")).thenReturn(true);
+        assertEquals(List.of(first, legacy),
+                service.listFiles("demo", "demo", "1.0.0", "user-100", Map.of(1L, NamespaceRole.MEMBER)));
+        verify(objectStorageService, never()).exists(first.getStorageKey());
+        verify(objectStorageService).exists(missing.getStorageKey());
+    }
+
+    @Test
     void testListFiles_ShouldRejectDraftVersion() throws Exception {
         String namespaceSlug = "test-ns";
         String skillSlug = "test-skill";

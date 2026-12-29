@@ -29,9 +29,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 /**
@@ -316,6 +319,31 @@ public class S3StorageService implements ObjectStorageService {
 
     @Override
     public Optional<StoragePrefixUsage> listPrefixUsage(String prefix, int maxObjects) {
+        return scanPrefix(prefix, maxObjects, ignored -> {});
+    }
+
+    @Override
+    public Set<String> listedKeys(String prefix, int maxObjects) {
+        String physicalPrefix = objectKey(prefix);
+        Set<String> keys = new HashSet<>();
+        try {
+            scanPrefix(prefix, maxObjects, object -> {
+                if (object.key().startsWith(physicalPrefix)) {
+                    keys.add(object.key().substring(properties.getPrefix().length()));
+                }
+            });
+        } catch (StorageAccessException failure) {
+            // Legacy buckets may permit HEAD but not ListObjectsV2.
+            if (failure.getCause() instanceof S3Exception e
+                    && (e.statusCode() == 403 || e.statusCode() == 405 || e.statusCode() == 501)) {
+                return Set.of();
+            }
+            throw failure;
+        }
+        return keys;
+    }
+
+    private Optional<StoragePrefixUsage> scanPrefix(String prefix, int maxObjects, Consumer<S3Object> visit) {
         if (prefix == null || prefix.isBlank() || maxObjects < 1) {
             throw new IllegalArgumentException("A prefix and positive object limit are required");
         }
@@ -333,6 +361,7 @@ public class S3StorageService implements ObjectStorageService {
                         .build());
                 pages++;
                 for (S3Object object : response.contents()) {
+                    visit.accept(object);
                     bytes = Math.addExact(bytes, object.size());
                     objects++;
                 }

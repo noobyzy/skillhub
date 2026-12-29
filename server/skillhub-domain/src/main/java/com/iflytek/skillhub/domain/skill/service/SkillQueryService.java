@@ -464,9 +464,9 @@ public class SkillQueryService {
         assertPreviewAccessible(skill, from, fromVersion, currentUserId, userNsRoles);
         assertPreviewAccessible(skill, to, toVersion, currentUserId, userNsRoles);
 
-        Map<String, SkillFile> fromFiles = availableFiles(from.getId()).stream()
+        Map<String, SkillFile> fromFiles = availableFiles(from).stream()
                 .collect(Collectors.toMap(SkillFile::getFilePath, file -> file));
-        Map<String, SkillFile> toFiles = availableFiles(to.getId()).stream()
+        Map<String, SkillFile> toFiles = availableFiles(to).stream()
                 .collect(Collectors.toMap(SkillFile::getFilePath, file -> file));
 
         List<SkillVersionCompareFileDTO> files = new TreeSet<String>() {{
@@ -531,7 +531,7 @@ public class SkillQueryService {
         SkillVersion skillVersion = findVersion(skill, version);
         assertPreviewAccessible(skill, skillVersion, version, currentUserId, userNsRoles);
 
-        return availableFiles(skillVersion.getId());
+        return availableFiles(skillVersion);
     }
 
     public List<SkillFile> listFilesByTag(
@@ -554,7 +554,7 @@ public class SkillQueryService {
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
         assertPublishedAccessible(namespace, skill, currentUserId, userNsRoles);
         SkillVersion skillVersion = resolveVersionEntity(skill, null, tagName, null);
-        return availableFiles(skillVersion.getId());
+        return availableFiles(skillVersion);
     }
 
     /**
@@ -702,7 +702,7 @@ public class SkillQueryService {
         return switch (version.getStatus()) {
             case DRAFT, REJECTED, UPLOADED, PENDING_REVIEW ->
                     objectStorageService.exists(getBundleStorageKey(skill.getId(), version.getId()))
-                            || !availableFiles(version.getId()).isEmpty();
+                            || !availableFiles(version).isEmpty();
             default -> false;
         };
     }
@@ -991,9 +991,14 @@ public class SkillQueryService {
         return file;
     }
 
-    private List<SkillFile> availableFiles(Long versionId) {
-        return skillFileRepository.findByVersionId(versionId).stream()
-                .filter(file -> objectStorageService.exists(file.getStorageKey()))
+    private List<SkillFile> availableFiles(SkillVersion version) {
+        List<SkillFile> files = skillFileRepository.findByVersionId(version.getId());
+        // A paged listing avoids a network round trip per file. Only DB entries can appear
+        // in the result, in the original order. Recheck misses and legacy keys individually.
+        Set<String> listed = files.size() < 2 ? Set.of() : objectStorageService.listedKeys(
+                "skills/" + version.getSkillId() + "/" + version.getId() + "/", files.size());
+        return files.stream()
+                .filter(file -> listed.contains(file.getStorageKey()) || objectStorageService.exists(file.getStorageKey()))
                 .toList();
     }
 

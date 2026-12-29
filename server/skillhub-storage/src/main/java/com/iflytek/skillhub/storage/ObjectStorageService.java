@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Storage abstraction for binary skill assets and bundles regardless of the backing provider.
@@ -19,6 +20,11 @@ public interface ObjectStorageService {
 
     default Optional<PresignedUpload> presignPut(String key, Duration expiry) {
         return Optional.empty();
+    }
+
+    /** Positive existence hints only. Unlisted keys still require an individual exists check. */
+    default Set<String> listedKeys(String prefix, int maxObjects) {
+        return Set.of();
     }
 
     default Optional<StoragePrefixUsage> listPrefixUsage(String prefix, int maxObjects) {
