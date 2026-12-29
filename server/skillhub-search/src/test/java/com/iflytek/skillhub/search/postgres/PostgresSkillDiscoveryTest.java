@@ -201,11 +201,11 @@ class PostgresSkillDiscoveryTest {
         var evidence = mock(Query.class);
         var projection = mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(recall, visible, evidence, projection,
-                recall, visible, evidence, projection, recall, visible);
+                recall, evidence, projection, recall, recall, visible);
         var rows = LongStream.rangeClosed(1, 101).mapToObj(id -> new Object[]{id, false, id}).toList();
         var docs = LongStream.rangeClosed(1, 101).mapToObj(id -> new Object[]{id, "team", "s-" + id, "1",
                 "Name " + id, "Summary " + id, false, "Private detail " + id}).toList();
-        when(recall.getResultList()).thenReturn(rows);
+        when(recall.getResultList()).thenReturn(rows, rows, rows.subList(0, 100), rows);
         when(visible.getResultList()).thenReturn(docs.subList(0, 100));
         when(evidence.getResultList()).thenReturn(docs.subList(80, 100), docs.subList(79, 99));
         when(projection.getResultList()).thenReturn(docs);
@@ -215,7 +215,7 @@ class PostgresSkillDiscoveryTest {
         var forward = java.util.stream.IntStream.range(0, 100).boxed().toList();
         String task = "prepare agenda";
         var input = LongStream.rangeClosed(1, 100).mapToObj(i -> "Name " + i + "\nSummary " + i).toList();
-        when(reranker.rank(task, input)).thenReturn(reverse, reverse, forward);
+        when(reranker.rank(task, input)).thenReturn(reverse, forward);
         when(reranker.model()).thenReturn("test-model");
         when(selector.select(eq(task), anyList())).thenAnswer(call -> {
             List<DiscoveryTaskSelector.Candidate> batch = call.getArgument(1);
@@ -238,8 +238,15 @@ class PostgresSkillDiscoveryTest {
         assertThat(second.hits()).extracting(hit -> hit.slug()).containsExactly("s-99");
         assertThatThrownBy(() -> service.discover(query, 101, first.nextCursor()))
                 .isInstanceOf(DomainBadRequestException.class);
-        verify(visible, times(3)).setParameter("versions", LongStream.rangeClosed(1, 100).boxed().toList());
-        verify(reranker, times(3)).rank(task, input);
+        verify(reranker).rank(task, input);
+        // A different instance has no snapshot. A new ranking must still match the original cursor.
+        var other = new PostgresFullTextQueryService(em);
+        other.enableTaskSelection(selector);
+        other.enableReranking(reranker);
+        assertThatThrownBy(() -> other.discover(query, 101, first.nextCursor()))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(visible, times(2)).setParameter("versions", LongStream.rangeClosed(1, 100).boxed().toList());
+        verify(reranker, times(2)).rank(task, input);
         verify(selector, times(2)).select(eq(task), anyList());
     }
 

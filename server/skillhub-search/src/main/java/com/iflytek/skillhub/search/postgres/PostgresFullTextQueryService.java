@@ -61,6 +61,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
     private DiscoveryCandidateFilter candidateFilter;
     private DiscoveryTaskSelector taskSelector;
     private DiscoveryReranker reranker;
+    private final DiscoveryRankedWindows rankedWindows = new DiscoveryRankedWindows();
 
     @Autowired(required = false)
     void enableReranking(DiscoveryReranker reranker) {
@@ -463,7 +464,9 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             }
         }
         if (reranker != null && !candidates.isEmpty()) {
-            candidates = rerankCandidates(query, eligible, candidates);
+            var pinned = cursor == null ? null
+                    : rankedWindows.restore(cursor.substring(cursor.indexOf('.') + 1), candidates);
+            candidates = pinned == null ? rerankCandidates(query, eligible, candidates) : pinned;
         }
         return discoveryPage(query, eligible, candidates, matchTypes, topK, cursor, false);
     }
@@ -543,9 +546,12 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                     Boolean.TRUE.equals(candidate[1]) ? "exact" : matchTypes.getOrDefault(candidate[0], "lexical"),
                     evidence.get(candidate[0])));
         }
-        String next = offset == candidates.size() ? null
-                : offset + "." + (fingerprint == null ? discoveryFingerprint(query, topK, candidates) : fingerprint);
-        return new Page(hits, next);
+        if (offset == candidates.size()) return new Page(hits, null);
+        if (fingerprint == null) {
+            fingerprint = discoveryFingerprint(query, topK, candidates);
+            if (!exactOnly && reranker != null) rankedWindows.remember(fingerprint, candidates);
+        }
+        return new Page(hits, offset + "." + fingerprint);
     }
 
     private String discoveryFingerprint(SearchQuery query, int topK, List<Object[]> candidates) {
