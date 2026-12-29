@@ -115,6 +115,19 @@ class S3StoragePrefixTest {
     }
 
     @Test
+    void promotionCopyKeepsBothEndsInsideConfiguredDirectory() {
+        properties.setPrefix("skillhub");
+        var service = storage();
+        assertThat(service.readableSkillPaths()).isFalse();
+        properties.setReadableSkillPaths(true);
+        assertThat(service.readableSkillPaths()).isTrue();
+        service.copyObject("skills/a/1/SKILL.md", "skills/b/2/SKILL.md");
+        verify(client).copyObject(argThat((CopyObjectRequest request) ->
+                "skillhub/skills/a/1/SKILL.md".equals(request.sourceKey())
+                        && "skillhub/skills/b/2/SKILL.md".equals(request.destinationKey())));
+    }
+
+    @Test
     void signsPrefixedPathsAtBothEndpoints() {
         properties.setPrefix("org/app");
         properties.setEndpoint("https://internal.example.org");

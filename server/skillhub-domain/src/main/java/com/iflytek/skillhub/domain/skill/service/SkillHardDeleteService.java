@@ -120,7 +120,7 @@ public class SkillHardDeleteService {
                     .filter(key -> key != null && !key.isBlank())
                     .filter(key -> !skillFileRepository.existsByStorageKeyAndVersionIdNotIn(key, versionIds))
                     .forEach(storageKeys::add);
-            storageKeys.add(buildBundleStorageKey(skill.getId(), version.getId()));
+            storageKeys.add(version.bundleStorageKey());
         }
         avatarCandidates.findBySkillIdOrderByCreatedAtDesc(skill.getId()).stream()
                 .map(SkillAvatarCandidate::getObjectKey)
@@ -192,10 +192,6 @@ public class SkillHardDeleteService {
             );
             log.error("Failed to delete storage objects after hard delete commit [keys={}]", storageKeys, ex);
         }
-    }
-
-    private String buildBundleStorageKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     private String toAuditPayload(Skill skill) {

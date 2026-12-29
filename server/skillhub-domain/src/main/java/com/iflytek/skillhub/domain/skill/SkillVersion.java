@@ -21,6 +21,10 @@ public class SkillVersion {
     @Column(nullable = false, length = 64)
     private String version;
 
+    // A publication-time snapshot. Renames and configuration changes cannot move existing data.
+    @Column(name = "storage_directory", length = 384)
+    private String storageDirectory;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private SkillVersionStatus status;
@@ -89,6 +93,38 @@ public class SkillVersion {
     @PrePersist
     protected void onCreate() {
         createdAt = Instant.now(Clock.systemUTC());
+    }
+
+    public void assignStorageDirectory(String namespace, String slug) {
+        if (storageDirectory != null || id == null || skillId == null) {
+            throw new IllegalStateException("A storage directory requires a new persisted version");
+        }
+        storageDirectory = segment(namespace) + "/" + segment(slug) + "-" + skillId
+                + "/" + segment(version) + "-" + id;
+    }
+
+    private static String segment(String name) {
+        if (name == null || name.isBlank() || name.equals(".") || name.equals("..")) {
+            throw new IllegalArgumentException("Invalid storage directory segment");
+        }
+        // Normalize only the physical label. IDs keep colliding labels distinct.
+        return name.replaceAll("[^a-zA-Z0-9._+-]", "_");
+    }
+
+    private static String directory(Long skillId, Long versionId, String stored) {
+        return stored == null ? skillId + "/" + versionId : stored;
+    }
+
+    public String fileStoragePrefix() {
+        return "skills/" + directory(skillId, id, storageDirectory) + "/";
+    }
+
+    public String bundleStorageKey() {
+        return bundleStorageKey(skillId, id, storageDirectory);
+    }
+
+    public static String bundleStorageKey(Long skillId, Long versionId, String stored) {
+        return "packages/" + directory(skillId, versionId, stored) + "/bundle.zip";
     }
 
     // Getters

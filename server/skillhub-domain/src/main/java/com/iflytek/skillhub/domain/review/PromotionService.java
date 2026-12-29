@@ -21,6 +21,9 @@ import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
+import com.iflytek.skillhub.domain.skill.service.SkillStorageDeletionCompensationService;
+import com.iflytek.skillhub.domain.skill.service.VersionObjectWrites;
+import com.iflytek.skillhub.storage.ObjectStorageService;
 import jakarta.persistence.EntityManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,6 +61,8 @@ public class PromotionService {
     private final EntityManager entityManager;
     private final Clock clock;
     private final ObjectMapper objectMapper;
+    private final ObjectStorageService storage;
+    private final SkillStorageDeletionCompensationService compensation;
     private com.iflytek.skillhub.domain.skill.service.SkillVisibilityService visibilityService;
     @org.springframework.beans.factory.annotation.Autowired
     public void setVisibilityService(com.iflytek.skillhub.domain.skill.service.SkillVisibilityService service) {
@@ -75,7 +80,11 @@ public class PromotionService {
                             GovernanceNotificationService governanceNotificationService,
                             EntityManager entityManager,
                             Clock clock,
-                            ObjectMapper objectMapper) {
+                            ObjectMapper objectMapper,
+                            ObjectStorageService storage,
+                            SkillStorageDeletionCompensationService compensation) {
+        this.storage = storage;
+        this.compensation = compensation;
         this.ownerAccess = ownerAccess;
         this.promotionRequestRepository = promotionRequestRepository;
         this.skillRepository = skillRepository;
@@ -281,13 +290,32 @@ public class PromotionService {
         targetSkill.setLatestVersionId(newVersion.getId());
         skillRepository.save(targetSkill);
 
-        // Copy file records (reuse storageKey)
         List<SkillFile> sourceFiles = skillFileRepository.findByVersionId(approvedRequest.getSourceVersionId());
         Long newVersionId = newVersion.getId();
-        List<SkillFile> copiedFiles = sourceFiles.stream()
-                .map(f -> new SkillFile(newVersionId, f.getFilePath(), f.getFileSize(),
-                        f.getContentType(), f.getSha256(), f.getStorageKey()))
-                .toList();
+        List<SkillFile> copiedFiles;
+        if (storage.readableSkillPaths()) {
+            Namespace target = namespaceRepository.findById(targetSkill.getNamespaceId())
+                    .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", approvedRequest.getTargetNamespaceId()));
+            newVersion.assignStorageDirectory(target.getSlug(), targetSkill.getSlug());
+            String prefix = newVersion.fileStoragePrefix();
+            List<String> writes = VersionObjectWrites.track(target.getSlug(), targetSkill.getSlug(), storage, compensation);
+            copiedFiles = sourceFiles.stream().map(file -> {
+                String key = prefix + file.getFilePath();
+                writes.add(key);
+                storage.copyObject(file.getStorageKey(), key);
+                return new SkillFile(newVersionId, file.getFilePath(), file.getFileSize(),
+                        file.getContentType(), file.getSha256(), key);
+            }).toList();
+            if (storage.exists(sourceVersion.bundleStorageKey())) {
+                writes.add(newVersion.bundleStorageKey());
+                storage.copyObject(sourceVersion.bundleStorageKey(), newVersion.bundleStorageKey());
+            }
+        } else {
+            copiedFiles = sourceFiles.stream()
+                    .map(f -> new SkillFile(newVersionId, f.getFilePath(), f.getFileSize(),
+                            f.getContentType(), f.getSha256(), f.getStorageKey()))
+                    .toList();
+        }
         skillFileRepository.saveAll(copiedFiles);
 
         // Update promotion request with target skill id

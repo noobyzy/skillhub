@@ -1034,31 +1034,14 @@ public class SkillPublishService {
             throw new DomainBadRequestException("error.skill.publish.concurrentConflict", skillSlug);
         }
 
+        if (objectStorageService.readableSkillPaths()) {
+            version.assignStorageDirectory(namespace.getSlug(), skill.getSlug());
+        }
+
         // 9. Upload each file to storage and compute SHA-256
         List<SkillFile> skillFiles = new ArrayList<>();
-        List<String> uploadedKeys = new ArrayList<>();
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override public void afterCompletion(int result) {
-                    if (result != STATUS_COMMITTED && !uploadedKeys.isEmpty()) {
-                        try {
-                            objectStorageService.deleteObjects(List.copyOf(uploadedKeys));
-                        } catch (RuntimeException failure) {
-                            // Keys contain fresh version IDs only. A failed cleanup must never expose provider secrets.
-                            try {
-                                compensationService.recordRollbackFailure(namespaceSlug, skill.getSlug(),
-                                        List.copyOf(uploadedKeys), failure.getClass().getSimpleName());
-                            } catch (RuntimeException compensationFailure) {
-                                log.warn("Failed to record rolled-back publication cleanup, failureType={}",
-                                        compensationFailure.getClass().getSimpleName());
-                            }
-                            log.warn("Failed to clean rolled-back publication objects, failureType={}",
-                                    failure.getClass().getSimpleName());
-                        }
-                    }
-                }
-            });
-        }
+        List<String> uploadedKeys = VersionObjectWrites.track(namespaceSlug, skill.getSlug(),
+                objectStorageService, compensationService);
         long totalSize = 0;
 
         Path bundleZip = null;
@@ -1071,8 +1054,7 @@ public class SkillPublishService {
             try (OutputStream bundleOutput = Files.newOutputStream(bundleZip);
                  ZipOutputStream zipOutput = new ZipOutputStream(bundleOutput)) {
                 for (PackageEntry entry : entries) {
-                    String storageKey = String.format(
-                            "skills/%d/%d/%s", skill.getId(), version.getId(), entry.path());
+                    String storageKey = version.fileStoragePrefix() + entry.path();
                     Path stagedFile = Files.createTempFile("skillhub-package-entry-", ".tmp");
                     temporaryEntryFiles.add(stagedFile);
                     ZipEntry zipEntry = new ZipEntry(entry.path());
@@ -1119,7 +1101,7 @@ public class SkillPublishService {
                         staged.contentType(), staged.sha256(), staged.storageKey()));
                 totalSize += staged.size();
             }
-            String bundleKey = String.format("packages/%d/%d/bundle.zip", skill.getId(), version.getId());
+            String bundleKey = version.bundleStorageKey();
             long bundleSize = Files.size(bundleZip);
             uploadedKeys.add(bundleKey);
             try (InputStream bundleInput = Files.newInputStream(bundleZip)) {
@@ -1286,7 +1268,7 @@ public class SkillPublishService {
                 .map(SkillFile::getStorageKey)
                 .filter(key -> key != null && !key.isBlank())
                 .forEach(storageKeys::add);
-        storageKeys.add(buildBundleStorageKey(skill.getId(), version.getId()));
+        storageKeys.add(version.bundleStorageKey());
         deleteStorageAfterCommit(skill, namespaceSlug, storageKeys);
         skillFileRepository.deleteByVersionId(version.getId());
         securityScanService.softDeleteByVersionId(version.getId());
@@ -1334,10 +1316,6 @@ public class SkillPublishService {
             log.error("Failed to delete replaced version storage after commit [skillId={}, versionKeys={}]",
                     skill.getId(), storageKeys, ex);
         }
-    }
-
-    private String buildBundleStorageKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     /** The owner, or the maintainer of a namespace-owned record, may update it. */

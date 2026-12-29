@@ -50,6 +50,8 @@ class PromotionServiceTest {
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private GovernanceNotificationService governanceNotificationService;
     @Mock private EntityManager entityManager;
+    @Mock private com.iflytek.skillhub.storage.ObjectStorageService storage;
+    @Mock private com.iflytek.skillhub.domain.skill.service.SkillStorageDeletionCompensationService compensation;
     @Mock private com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess;
 
     private PromotionService promotionService;
@@ -69,7 +71,7 @@ class PromotionServiceTest {
                 skillFileRepository, namespaceRepository,
                 com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport.manual(namespaceMemberRepository),
                 permissionChecker,
-                eventPublisher, governanceNotificationService, entityManager, CLOCK, new ObjectMapper());
+                eventPublisher, governanceNotificationService, entityManager, CLOCK, new ObjectMapper(), storage, compensation);
         lenient().when(namespaceRepository.findById(5L)).thenReturn(Optional.of(createSourceNamespace()));
     }
 
@@ -539,8 +541,14 @@ class PromotionServiceTest {
             assertRevokedSubmitterCannotBeApproved(PromotionRequestKind.UPDATE);
         }
 
-        @Test
-        void shouldApprovePromotionSuccessfully() {
+        @org.junit.jupiter.params.ParameterizedTest
+        @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+        void shouldApprovePromotionSuccessfully(boolean readable) {
+            when(storage.readableSkillPaths()).thenReturn(readable);
+            if (readable) {
+                when(namespaceRepository.findById(TARGET_NAMESPACE_ID)).thenReturn(Optional.of(createGlobalNamespace()));
+                when(storage.exists(anyString())).thenReturn(true);
+            }
             PromotionRequest pr = createPendingPromotion();
             PromotionRequest approvedRequest = approvedPromotion(pr, "LGTM");
             Skill sourceSkill = createSourceSkill();
@@ -611,6 +619,15 @@ class PromotionServiceTest {
             verify(skillFileRepository).saveAll(filesCaptor.capture());
             List<SkillFile> copiedFiles = filesCaptor.getValue();
             assertEquals(2, copiedFiles.size());
+            if (readable) {
+                String path = "global/my-skill-" + NEW_SKILL_ID + "/1.0.0-" + NEW_VERSION_ID + "/";
+                assertEquals("skills/" + path + "main.py", copiedFiles.getFirst().getStorageKey());
+                verify(storage).copyObject("storage/key1", "skills/" + path + "main.py");
+                verify(storage).copyObject(sourceVersion.bundleStorageKey(), "packages/" + path + "bundle.zip");
+            } else {
+                assertEquals("storage/key1", copiedFiles.getFirst().getStorageKey());
+                verify(storage, never()).copyObject(anyString(), anyString());
+            }
 
             // Verify event published
             ArgumentCaptor<SkillPublishedEvent> eventCaptor = ArgumentCaptor.forClass(SkillPublishedEvent.class);

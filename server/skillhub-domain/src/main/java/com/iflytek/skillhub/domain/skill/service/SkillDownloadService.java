@@ -272,7 +272,7 @@ public class SkillDownloadService {
 
     private DownloadResult buildDownloadResult(Skill skill, SkillVersion version) {
 
-        String storageKey = buildBundleStorageKey(skill, version);
+        String storageKey = version.bundleStorageKey();
 
         DownloadResult result;
         if (objectStorageService.exists(storageKey)) {
@@ -303,7 +303,7 @@ public class SkillDownloadService {
 
     /** Repairs a derived/legacy version's missing bundle before scanning its full package. */
     public String ensureScanBundle(SkillVersion version) {
-        String key = String.format("packages/%d/%d/bundle.zip", version.getSkillId(), version.getId());
+        String key = version.bundleStorageKey();
         if (objectStorageService.exists(key)) { return key; }
         List<SkillFile> files = skillFileRepository.findByVersionId(version.getId());
         if (files.isEmpty() || files.size() != version.getFileCount()
@@ -313,10 +313,6 @@ public class SkillDownloadService {
         byte[] bundle = createBundle(files.stream().sorted(Comparator.comparing(SkillFile::getFilePath)).toList());
         objectStorageService.putObject(key, new ByteArrayInputStream(bundle), bundle.length, "application/zip");
         return key;
-    }
-
-    private String buildBundleStorageKey(Skill skill, SkillVersion version) {
-        return String.format("packages/%d/%d/bundle.zip", skill.getId(), version.getId());
     }
 
     private DownloadResult buildBundleFromFiles(Skill skill, SkillVersion version) {

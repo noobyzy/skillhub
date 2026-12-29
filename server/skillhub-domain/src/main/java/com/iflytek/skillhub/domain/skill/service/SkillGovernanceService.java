@@ -227,7 +227,7 @@ public class SkillGovernanceService {
                 .map(SkillFile::getStorageKey)
                 .filter(key -> key != null && !key.isBlank())
                 .forEach(storageKeys::add);
-        storageKeys.add(buildBundleStorageKey(skill.getId(), version.getId()));
+        storageKeys.add(version.bundleStorageKey());
         deleteStorageAfterCommit(skill, namespaceSlug, storageKeys);
         skillFileRepository.deleteByVersionId(version.getId());
         securityScanService.softDeleteByVersionId(version.getId());
@@ -282,10 +282,6 @@ public class SkillGovernanceService {
             log.error("Failed to delete version storage after commit [skillId={}, versionKeys={}]",
                     skill.getId(), storageKeys, ex);
         }
-    }
-
-    private String buildBundleStorageKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     @Transactional

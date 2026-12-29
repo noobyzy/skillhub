@@ -61,22 +61,27 @@ class SecurityScanRetryAppServiceTest {
         given(skillRepository.findById(8L)).willReturn(Optional.of(skill));
     }
 
-    @Test
-    void retry_asOwnerCreatesNewAttemptAndAuditLog() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void retry_asOwnerCreatesNewAttemptAndAuditLog(boolean readable) {
+        String directory = "team/example-8/1.0.0-42";
+        given(skillVersionRepository.findStorageDirectoryById(42L))
+                .willReturn(readable ? Optional.of(directory) : Optional.empty());
+        String bundleKey = readable ? "packages/" + directory + "/bundle.zip" : "packages/8/42/bundle.zip";
         given(skillVersionRepository.findStatusByIdAndSkillId(42L, 8L))
                 .willReturn(Optional.of(SkillVersionStatus.SCAN_FAILED));
         given(skillVersionRepository.findByIdForUpdate(42L)).willReturn(Optional.of(version));
         given(securityScanService.isEnabled()).willReturn(true);
-        given(objectStorageService.exists("packages/8/42/bundle.zip")).willReturn(true);
-        given(securityScanService.retryStoredBundleScan(version, "packages/8/42/bundle.zip", "owner-1"))
-                .willReturn(new ScanTask("task-new", 42L, null, "packages/8/42/bundle.zip",
+        given(objectStorageService.exists(bundleKey)).willReturn(true);
+        given(securityScanService.retryStoredBundleScan(version, bundleKey, "owner-1"))
+                .willReturn(new ScanTask("task-new", 42L, null, bundleKey,
                         "owner-1", 1L, Map.of()));
 
         var result = service.retry(
                 8L, 42L, "owner-1", Set.of(), Map.of(), new AuditRequestContext("127.0.0.1", "test"));
 
         assertThat(result.status()).isEqualTo("SCANNING");
-        verify(securityScanService).retryStoredBundleScan(version, "packages/8/42/bundle.zip", "owner-1");
+        verify(securityScanService).retryStoredBundleScan(version, bundleKey, "owner-1");
         verify(auditLogService).record(
                 "owner-1", "RETRY_SECURITY_SCAN", "SKILL_VERSION", 42L,
                 null, "127.0.0.1", "test", "{\"taskId\":\"task-new\",\"version\":\"1.0.0\"}");

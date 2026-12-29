@@ -26,7 +26,7 @@ public class GithubRepositorySnapshotQueryRepository {
             ), evaluated AS (
                 SELECT snapshot.id AS snapshot_id, member.skill_path, skill.id, skill.slug,
                        COALESCE(NULLIF(skill.display_name, ''), skill.slug) AS display_name,
-                       skill.summary, version.id AS version_id, version.version, version.github_sync_revision,
+                       skill.summary, version.id AS version_id, version.version, version.github_sync_revision, version.storage_directory,
                        CASE
                          WHEN skill.id IS NOT NULL AND (skill.hidden OR NOT (
                                   skill.visibility = 'PUBLIC'
@@ -161,7 +161,7 @@ public class GithubRepositorySnapshotQueryRepository {
 
     public List<ArchiveMember> archiveMembers(long repositoryId, long snapshotId, Set<Long> members, int limit) {
         return jdbc.query(SNAPSHOT_MEMBERS + """
-                SELECT evaluated.id, evaluated.version_id, evaluated.slug, evaluated.version, snapshot.commit_sha
+                SELECT evaluated.id, evaluated.version_id, evaluated.slug, evaluated.version, snapshot.commit_sha, evaluated.storage_directory
                 FROM evaluated
                 JOIN snapshots snapshot ON snapshot.id = evaluated.snapshot_id
                 WHERE snapshot.id = :snapshotId AND snapshot.current_rules
@@ -176,10 +176,12 @@ public class GithubRepositorySnapshotQueryRepository {
                 """, Map.of("repositoryId", repositoryId, "snapshotId", snapshotId,
                              "limit", limit, "members", members.isEmpty() ? Set.of(-1L) : members),
                 (row, index) -> new ArchiveMember(row.getLong("id"), row.getLong("version_id"),
-                        row.getString("slug"), row.getString("version"), row.getString("commit_sha")));
+                        row.getString("slug"), row.getString("version"), row.getString("commit_sha"),
+                        row.getString("storage_directory")));
     }
 
-    public record ArchiveMember(long skillId, long versionId, String slug, String version, String commit) {}
+    public record ArchiveMember(long skillId, long versionId, String slug, String version,
+                                String commit, String storageDirectory) {}
 
     record SnapshotMembers(List<GithubCatalogMember> items, long total) {}
 }

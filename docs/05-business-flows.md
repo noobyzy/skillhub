@@ -21,8 +21,8 @@
     │
     ▼
 ③ 同步写入对象存储
-   - 文件逐个上传到正式路径 `skills/{skillId}/{versionId}/{filePath}`，记录 SHA-256
-   - 生成预打包 zip 到 `packages/{skillId}/{versionId}/bundle.zip`
+   - 文件逐个上传到正式路径 `skills/{versionDirectory}/{filePath}`，记录 SHA-256
+   - 生成预打包 zip 到 `packages/{versionDirectory}/bundle.zip`
     │
     ▼
 ④ 持久化数据
@@ -83,7 +83,9 @@
 
 ### 对象存储写入策略
 
-对象直接写入正式单文件路径 `skills/{skillId}/{versionId}/{filePath}` 与整包路径 `packages/{skillId}/{versionId}/bundle.zip`。数据库事务不能自动回滚对象存储：
+`versionDirectory` 默认是 `{skillId}/{versionId}`。启用 [S3 可读目录](object-storage.md#可读的技能版本目录) 后，新版本使用发布时的 `{namespace}/{slug}-{skillId}/{version}-{versionId}`。单文件键来自 `skill_file.storage_key`，整包键和目录查询根据版本上的目录快照解析。扫描、重试、仓库快照、删除和回滚使用同一目录。新推广版本在可读目录模式下会复制源文件及已有 ZIP 到目标版本目录，旧版共用文件仍按引用关系处理。
+
+对象直接写入正式单文件路径 `skills/{versionDirectory}/{filePath}` 与整包路径 `packages/{versionDirectory}/bundle.zip`。数据库事务不能自动回滚对象存储：
 
 - 发布事务注册完成回调；事务未提交时尝试删除本次登记的对象键。清理失败时通过独立事务入口记录补偿；补偿记录本身失败仍可能遗留对象。
 - 版本删除允许 `DRAFT`、`REJECTED`、`SCAN_FAILED`、`UPLOADED`，但不允许通过该接口删除最后一个版本。正常事务路径在数据库提交后删除对象；整条技能硬删除也采用提交后清理，并保护共用对象。

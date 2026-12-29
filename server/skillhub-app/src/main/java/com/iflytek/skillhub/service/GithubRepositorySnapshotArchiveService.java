@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.repository.GithubRepositorySnapshotQueryRepository;
@@ -65,7 +66,7 @@ public class GithubRepositorySnapshotArchiveService {
                 long remaining = MAX_BYTES;
                 byte[] buffer = new byte[64 * 1024];
                 for (var member : members) {
-                    String key = "packages/%d/%d/bundle.zip".formatted(member.skillId(), member.versionId());
+                    String key = SkillVersion.bundleStorageKey(member.skillId(), member.versionId(), member.storageDirectory());
                     if (!storage.exists(key)) {
                         throw new DomainNotFoundException("error.githubSync.snapshot.unavailable");
                     }

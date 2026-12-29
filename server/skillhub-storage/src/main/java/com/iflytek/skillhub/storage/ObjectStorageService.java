@@ -18,6 +18,14 @@ public interface ObjectStorageService {
     ObjectMetadata getMetadata(String key);
     String generatePresignedUrl(String key, Duration expiry, String downloadFilename);
 
+    /** Controls new versions only. Existing versions always keep their recorded keys. */
+    default boolean readableSkillPaths() { return false; }
+
+    /** Same-provider copy for independent, readable promotion destinations. */
+    default void copyObject(String source, String target) {
+        throw new UnsupportedOperationException("Object copies are unavailable");
+    }
+
     /** Optional installation location. Never include credentials or a signed URL. */
     default Optional<String> installationDirectory(String manifestKey) {
         return Optional.empty();

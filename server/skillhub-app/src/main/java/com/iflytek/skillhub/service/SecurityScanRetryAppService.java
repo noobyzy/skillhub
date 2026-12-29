@@ -69,7 +69,8 @@ public class SecurityScanRetryAppService {
             throw new DomainBadRequestException("error.security.scan.retry.disabled");
         }
 
-        String bundleKey = bundleKey(skillId, versionId);
+        String bundleKey = SkillVersion.bundleStorageKey(skillId, versionId,
+                skillVersionRepository.findStorageDirectoryById(versionId).orElse(null));
         if (observedStatus == SkillVersionStatus.SCAN_FAILED
                 && !objectStorageService.exists(bundleKey)) {
             throw new DomainBadRequestException("error.security.scan.retry.bundleMissing");
@@ -126,10 +127,6 @@ public class SecurityScanRetryAppService {
                 .findLatestActiveByVersionIdAndScannerType(versionId, ScannerType.SKILL_SCANNER)
                 .filter(audit -> audit.getScannedAt() == null)
                 .isPresent();
-    }
-
-    private String bundleKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     private SkillLifecycleMutationResponse response(Long skillId, Long versionId) {

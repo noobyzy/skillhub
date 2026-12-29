@@ -30,6 +30,9 @@ public interface SkillVersionJpaRepository extends JpaRepository<SkillVersion, L
     @Override
     @Query("SELECT version.status FROM SkillVersion version WHERE version.id = :id AND version.skillId = :skillId")
     Optional<SkillVersionStatus> findStatusByIdAndSkillId(@Param("id") Long id, @Param("skillId") Long skillId);
+    @Override
+    @Query("SELECT v.storageDirectory FROM SkillVersion v WHERE v.id = :id")
+    Optional<String> findStorageDirectoryById(@Param("id") Long id);
     List<SkillVersion> findByIdIn(List<Long> ids);
     List<SkillVersion> findBySkillId(Long skillId);
     List<SkillVersion> findBySkillIdIn(List<Long> skillIds);

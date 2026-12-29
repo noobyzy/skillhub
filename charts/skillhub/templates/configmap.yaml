@@ -23,6 +23,7 @@ data:
   s3-bucket: {{ .Values.s3.bucket | quote }}
   s3-prefix: {{ .Values.s3.prefix | default "" | quote }}
   s3-expose-obs-directory: {{ .Values.s3.exposeObsDirectory | default false | quote }}
+  s3-readable-skill-paths: {{ .Values.s3.readableSkillPaths | default false | quote }}
   s3-endpoint: {{ .Values.s3.endpoint | quote }}
   s3-public-endpoint: {{ .Values.s3.publicEndpoint | quote }}
   s3-region: {{ .Values.s3.region | quote }}

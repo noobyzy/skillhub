@@ -28,7 +28,7 @@ class GithubRepositorySnapshotArchiveServiceTest {
     private final GithubRepositorySnapshotQueryRepository snapshots = mock(GithubRepositorySnapshotQueryRepository.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
     private final ObjectMapper mapper = new ObjectMapper();
-    private final List<ArchiveMember> members = List.of(new ArchiveMember(41, 81, "skill-one", "1.0.0", "a".repeat(40)));
+    private final List<ArchiveMember> members = List.of(new ArchiveMember(41, 81, "skill-one", "1.0.0", "a".repeat(40), null));
     private final byte[] payload = {1, 2, 3, 4};
     private GithubRepositorySnapshotArchiveService service;
 

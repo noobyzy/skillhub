@@ -76,6 +76,7 @@ s3:
   bucket: skillhub-storage
   prefix: ""
   exposeObsDirectory: false
+  readableSkillPaths: false
   endpoint: ""
   publicEndpoint: ""
   region: us-east-1

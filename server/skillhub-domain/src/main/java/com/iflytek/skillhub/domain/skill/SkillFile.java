@@ -27,7 +27,7 @@ public class SkillFile {
     @Column(length = 64)
     private String sha256;
 
-    @Column(name = "storage_key", nullable = false, length = 500)
+    @Column(name = "storage_key", nullable = false, length = 1024)
     private String storageKey;
 
     @Column(name = "created_at", nullable = false, updatable = false)

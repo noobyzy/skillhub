@@ -386,14 +386,16 @@ class SkillGovernanceServiceTest {
         assertThat(skill.getSummary()).isEqualTo("Historical summary");
     }
 
-    @Test
-    void deleteVersion_removesDraftFilesAndBundle() {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {true, false})
+    void deleteVersion_removesDraftFilesAndBundle(boolean readable) {
         Skill skill = new Skill(1L, "demo", "owner", com.iflytek.skillhub.domain.skill.SkillVisibility.PUBLIC);
         setField(skill, "id", 1L);
-        SkillVersion version = new SkillVersion(2L, "1.0.0", "owner");
+        SkillVersion version = new SkillVersion(skill.getId(), "1.0.0", "owner");
         setField(version, "id", 2L);
         version.setStatus(SkillVersionStatus.DRAFT);
-        SkillVersion otherVersion = new SkillVersion(2L, "2.0.0", "owner");
+        if (readable) version.assignStorageDirectory("test-ns", "original");
+        SkillVersion otherVersion = new SkillVersion(skill.getId(), "2.0.0", "owner");
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));
@@ -407,7 +409,7 @@ class SkillGovernanceServiceTest {
                 keys.size() == 3
                         && keys.contains("skills/demo/readme")
                         && keys.contains("skills/demo/icon")
-                        && keys.contains("packages/1/2/bundle.zip")));
+                        && keys.contains(readable ? "packages/test-ns/original-1/1.0.0-2/bundle.zip" : "packages/1/2/bundle.zip")));
         verify(skillFileRepository).deleteByVersionId(2L);
         verify(securityScanService).softDeleteByVersionId(2L);
         verify(skillVersionRepository).delete(version);
@@ -447,10 +449,10 @@ class SkillGovernanceServiceTest {
     void deleteVersion_deletesStorageAfterCommitWhenSynchronizationIsActive() {
         Skill skill = new Skill(1L, "demo", "owner", com.iflytek.skillhub.domain.skill.SkillVisibility.PUBLIC);
         setField(skill, "id", 1L);
-        SkillVersion version = new SkillVersion(2L, "1.0.0", "owner");
+        SkillVersion version = new SkillVersion(skill.getId(), "1.0.0", "owner");
         setField(version, "id", 2L);
         version.setStatus(SkillVersionStatus.DRAFT);
-        SkillVersion otherVersion = new SkillVersion(2L, "2.0.0", "owner");
+        SkillVersion otherVersion = new SkillVersion(skill.getId(), "2.0.0", "owner");
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));
@@ -479,10 +481,10 @@ class SkillGovernanceServiceTest {
     void deleteVersion_recordsCompensationWhenDeferredDeleteFails() {
         Skill skill = new Skill(1L, "demo", "owner", com.iflytek.skillhub.domain.skill.SkillVisibility.PUBLIC);
         setField(skill, "id", 1L);
-        SkillVersion version = new SkillVersion(2L, "1.0.0", "owner");
+        SkillVersion version = new SkillVersion(skill.getId(), "1.0.0", "owner");
         setField(version, "id", 2L);
         version.setStatus(SkillVersionStatus.DRAFT);
-        SkillVersion otherVersion = new SkillVersion(2L, "2.0.0", "owner");
+        SkillVersion otherVersion = new SkillVersion(skill.getId(), "2.0.0", "owner");
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));

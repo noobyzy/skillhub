@@ -72,6 +72,21 @@ public class S3StorageService implements ObjectStorageService {
     }
 
     @Override
+    public boolean readableSkillPaths() { return properties.isReadableSkillPaths(); }
+
+    @Override
+    public void copyObject(String source, String target) {
+        try {
+            s3Client.copyObject(CopyObjectRequest.builder()
+                    .sourceBucket(properties.getBucket()).sourceKey(objectKey(source))
+                    .destinationBucket(properties.getBucket()).destinationKey(objectKey(target))
+                    .build());
+        } catch (RuntimeException failure) {
+            throw new StorageAccessException("copyObject", target, failure);
+        }
+    }
+
+    @Override
     public Optional<String> installationDirectory(String manifestKey) {
         if (!properties.isExposeObsDirectory() || manifestKey == null
                 || !manifestKey.endsWith("/SKILL.md") || !manifestKey.startsWith("skills/")) {

@@ -325,6 +325,7 @@ skillhub:
       bucket: ${SKILLHUB_STORAGE_S3_BUCKET:skillhub}
       prefix: ${SKILLHUB_STORAGE_S3_PREFIX:}
       expose-obs-directory: ${SKILLHUB_STORAGE_S3_EXPOSE_OBS_DIRECTORY:false}
+      readable-skill-paths: ${SKILLHUB_STORAGE_S3_READABLE_SKILL_PATHS:false}
       access-key: ${SKILLHUB_STORAGE_S3_ACCESS_KEY:}
       secret-key: ${SKILLHUB_STORAGE_S3_SECRET_KEY:}
       region: ${SKILLHUB_STORAGE_S3_REGION:us-east-1}

@@ -140,7 +140,7 @@ public class SecurityScanService {
         String bundleKey = null;
         if ("upload".equalsIgnoreCase(scanMode)) {
             validateUploadEntries(entries);
-            bundleKey = buildBundleStorageKey(version.getSkillId(), versionId);
+            bundleKey = version.bundleStorageKey();
         } else {
             packagePath = saveTempDirectory(versionId, entries).toString();
         }
@@ -335,10 +335,6 @@ public class SecurityScanService {
         for (PackageEntry entry : entries) {
             safeZipEntryName(entry.path());
         }
-    }
-
-    private String buildBundleStorageKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     private String serializeFindings(List<SecurityFinding> findings) {

@@ -713,7 +713,7 @@ public class SkillQueryService {
         }
         return switch (version.getStatus()) {
             case DRAFT, REJECTED, UPLOADED, PENDING_REVIEW ->
-                    objectStorageService.exists(getBundleStorageKey(skill.getId(), version.getId()))
+                    objectStorageService.exists(version.bundleStorageKey())
                             || !availableFiles(version).isEmpty();
             default -> false;
         };
@@ -1008,14 +1008,10 @@ public class SkillQueryService {
         // A paged listing avoids a network round trip per file. Only DB entries can appear
         // in the result, in the original order. Recheck misses and legacy keys individually.
         Set<String> listed = files.size() < 2 ? Set.of() : objectStorageService.listedKeys(
-                "skills/" + version.getSkillId() + "/" + version.getId() + "/", files.size());
+                version.fileStoragePrefix(), files.size());
         return files.stream()
                 .filter(file -> listed.contains(file.getStorageKey()) || objectStorageService.exists(file.getStorageKey()))
                 .toList();
-    }
-
-    private String getBundleStorageKey(Long skillId, Long versionId) {
-        return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
     private InputStream readFileContent(SkillFile file) {

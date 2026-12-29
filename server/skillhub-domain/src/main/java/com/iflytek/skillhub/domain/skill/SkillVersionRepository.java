@@ -16,6 +16,9 @@ public interface SkillVersionRepository {
                 .filter(version -> version.getSkillId().equals(skillId))
                 .map(SkillVersion::getStatus);
     }
+    default Optional<String> findStorageDirectoryById(Long id) {
+        return Optional.empty();
+    }
     List<SkillVersion> findByIdIn(List<Long> ids);
     List<SkillVersion> findBySkillIdIn(List<Long> skillIds);
     default List<SkillVersion> findBySkillIdInAndVersionIn(List<Long> skillIds, List<String> versions) {
