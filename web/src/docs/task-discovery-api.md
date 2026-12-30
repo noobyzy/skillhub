@@ -158,7 +158,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "nextCursor": "<请使用自己响应中的游标>"
   },
-  "timestamp": "2026-12-30T07:40:54.072370025Z",
+  "timestamp": "2026-12-30T08:40:15.676613195Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
@@ -206,7 +206,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
       {
         "namespace": "example",
         "slug": "skill-1",
-        "latestVersion": "0.0.1",
+        "latestVersion": "1.0.2",
         "displayName": "示例技能 1",
         "summary": "<平台简介已隐藏>",
         "source": "platform",
@@ -215,65 +215,6 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "fitReason": "<匹配依据已隐藏>",
         "metadata": {
           "name": "package-1",
-          "description": "<原始描述已隐藏>"
-        },
-        "labels": [
-          {
-            "slug": "knowledge-work",
-            "type": "RECOMMENDED",
-            "displayName": "知识工作"
-          }
-        ],
-        "evaluation": {
-          "ootb": "yes",
-          "os": "nonUniversal",
-          "supportedOs": [
-            "win",
-            "linux",
-            "macos"
-          ],
-          "capabilities": [
-            "通用办公"
-          ],
-          "domain": "高度专业",
-          "orientation": "方法主导",
-          "quality": {
-            "safety": "Good",
-            "completeness": "Good",
-            "actionability": "Good",
-            "maintainability": "Good",
-            "cost_awareness": "Good"
-          }
-        },
-        "download": {
-          "type": "api",
-          "url": "https://registry.example/api/v1/skills/example/skill-1/versions/0.0.1/download?skillId=101",
-          "obsUri": "obs://example-bucket/example/packages/version-1/bundle.zip"
-        },
-        "stepIds": [
-          1
-        ],
-        "stepMatches": [
-          {
-            "stepId": 1,
-            "score": 95,
-            "specialist": true,
-            "fitReason": "<步骤依据已隐藏>"
-          }
-        ]
-      },
-      {
-        "namespace": "example",
-        "slug": "skill-2",
-        "latestVersion": "1.0.2",
-        "displayName": "示例技能 2",
-        "summary": "<平台简介已隐藏>",
-        "source": "platform",
-        "rank": 2,
-        "matchType": "semantic",
-        "fitReason": "<匹配依据已隐藏>",
-        "metadata": {
-          "name": "package-2",
           "description": "<原始描述已隐藏>"
         },
         "labels": [
@@ -306,7 +247,69 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         },
         "download": {
           "type": "api",
-          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/1.0.2/download?skillId=102",
+          "url": "https://registry.example/api/v1/skills/example/skill-1/versions/1.0.2/download?skillId=101",
+          "obsUri": "obs://example-bucket/example/packages/version-1/bundle.zip"
+        },
+        "stepIds": [
+          1
+        ],
+        "stepMatches": [
+          {
+            "stepId": 1,
+            "score": 95,
+            "specialist": true,
+            "fitReason": "<步骤依据已隐藏>"
+          }
+        ]
+      },
+      {
+        "namespace": "example",
+        "slug": "skill-2",
+        "latestVersion": "0.0.1",
+        "displayName": "示例技能 2",
+        "summary": "<平台简介已隐藏>",
+        "source": "platform",
+        "rank": 2,
+        "matchType": "semantic",
+        "fitReason": "<匹配依据已隐藏>",
+        "metadata": {
+          "name": "package-2",
+          "description": "<原始描述已隐藏>"
+        },
+        "labels": [
+          {
+            "slug": "knowledge-work",
+            "type": "RECOMMENDED",
+            "displayName": "知识工作"
+          }
+        ],
+        "evaluation": {
+          "ootb": "yes",
+          "os": "universal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos",
+            "Android",
+            "ios",
+            "HarmonyOS"
+          ],
+          "capabilities": [
+            "PPT"
+          ],
+          "domain": "高度专业",
+          "orientation": "方法主导",
+          "quality": {
+            "safety": "Good",
+            "completeness": "Good",
+            "actionability": "Good",
+            "maintainability": "Good",
+            "cost_awareness": "Good"
+          }
+        },
+        "download": {
+          "type": "api",
+          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/0.0.1/download?skillId=102",
           "obsUri": "obs://example-bucket/example/packages/version-2/bundle.zip"
         },
         "stepIds": [
@@ -324,33 +327,30 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "nextCursor": "<请使用自己响应中的游标>",
     "steps": [
-      "读取销售表文件并解析数据结构",
-      "检测销售数据中的异常值并进行原因分析",
-      "根据分析结果生成包含图表和结论的PPT文件"
+      "读取销售表数据并识别其中的异常记录",
+      "基于异常分析结果生成PPT演示文稿"
     ],
     "recommendation": {
       "primary": [
         1,
-        2,
-        0
+        2
       ],
       "minimum": [
         1,
-        2,
-        0
+        2
       ]
     }
   },
-  "timestamp": "2026-12-30T07:41:08.170969401Z",
+  "timestamp": "2026-12-30T08:40:26.551296591Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
 
-服务把任务拆成三步。`primary = [1, 2, 0]` 表示前两个步骤分别推荐累计结果里的第 1、2 项，当前还没有技能覆盖第 3 步。可用 `nextCursor` 获取更多匹配。这里为方便阅读限制了每页两条。
+服务把任务拆成两步。`primary = [1, 2]` 表示两个步骤分别推荐累计结果中的第 1、2 项。可用 `nextCursor` 继续获取匹配。模型也可能规划出不同的步骤。
 
 ## 4. 手动分步 · manual
 
-先提取 PDF 表格，再整理成 Excel。限定非通用技能，要求同时支持 Windows 和 Linux。Python 字符串中的 `\n` 表示一次换行。两个步骤共同使用一个候选窗口、分页游标和结果列表。完整度使用 `in` 指定两个可接受等级。
+先提取 PDF 表格，再整理成 Excel。同时勾选通用与非通用，查找支持 Windows 和 Linux 的技能。Python 字符串中的 `\n` 表示一次换行。两个步骤共同使用一个候选窗口、分页游标和结果列表。完整度使用 `in` 指定两个可接受等级。
 
 ```python
 import json, os
@@ -364,7 +364,7 @@ payload = {
     "task": "提取 PDF 文档中的表格\n把表格整理成 Excel 文件",
     "filters": {
         "quality": {"completeness": {"in": ["Average", "Good"]}},
-        "os": "nonUniversal",
+        "os": ["universal", "nonUniversal"],
         "supportedOs": ["win", "linux"]
     },
     "limit": 2,
@@ -410,11 +410,14 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         ],
         "evaluation": {
           "ootb": "yes",
-          "os": "nonUniversal",
+          "os": "universal",
           "supportedOs": [
             "win",
             "linux",
-            "macos"
+            "macos",
+            "Android",
+            "ios",
+            "HarmonyOS"
           ],
           "capabilities": [
             "通用办公"
@@ -435,11 +438,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
           "obsUri": "obs://example-bucket/example/packages/version-1/bundle.zip"
         },
         "stepIds": [
-          2
+          1
         ],
         "stepMatches": [
           {
-            "stepId": 2,
+            "stepId": 1,
             "score": 95,
             "specialist": true,
             "fitReason": "<步骤依据已隐藏>"
@@ -449,7 +452,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
       {
         "namespace": "example",
         "slug": "skill-2",
-        "latestVersion": "1.0.2",
+        "latestVersion": "0.0.1",
         "displayName": "示例技能 2",
         "summary": "<平台简介已隐藏>",
         "source": "platform",
@@ -490,7 +493,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         },
         "download": {
           "type": "api",
-          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/1.0.2/download?skillId=102",
+          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/0.0.1/download?skillId=102",
           "obsUri": "obs://example-bucket/example/packages/version-2/bundle.zip"
         },
         "stepIds": [
@@ -499,7 +502,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "stepMatches": [
           {
             "stepId": 2,
-            "score": 90,
+            "score": 98,
             "specialist": true,
             "fitReason": "<步骤依据已隐藏>"
           }
@@ -513,21 +516,21 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "recommendation": {
       "primary": [
-        0,
-        1
+        1,
+        2
       ],
       "minimum": [
-        0,
-        1
+        1,
+        2
       ]
     }
   },
-  "timestamp": "2026-12-30T07:41:19.813697827Z",
+  "timestamp": "2026-12-30T08:40:09.589502621Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
 
-本次首屏的两个候选都能处理第 2 步，都额外支持 macOS。`[0, 1]` 表示第 1 步暂未覆盖，第 2 步首选第一项。需要覆盖更多步骤时可续页。如果希望每个步骤各自获得前 3 条推荐，应分别发送两次 `direct` 请求，每次指定 `limit: 3`。
+本次首屏的两个候选分别来自通用和非通用范围。第一项支持全部六种系统，第二项支持 Windows、Linux 和 macOS。`[1, 2]` 表示两个步骤分别首选第一项、第二项。若只要非通用技能，改用 `"os": ["nonUniversal"]` 并保留 `supportedOs`。想比较市场总数时可接着运行第 7 节的市场查询。
 
 ## 5. 请求字段
 
@@ -556,20 +559,31 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 | 字段 | 可选值 | 含义 |
 | --- | --- | --- |
 | `ootb` | `"yes"`、`"no"` | 无需或需要额外配置 URL、API 密钥或令牌等。使用原始卡片 `dependency.is_ootb`，管理员“已配置”标记单独保留 |
-| `os` | `"universal"`、`"nonUniversal"` | 六种系统全部支持，或只支持其中一部分 |
-| `supportedOs` | `"win"`、`"linux"`、`"macos"`、`"Android"`、`"ios"`、`"HarmonyOS"` | 可选字符串数组，仅当 `os` 为 `"nonUniversal"` 时允许。必须同时支持全部已选系统 |
+| `os` | `["universal"]`、`["nonUniversal"]`、`["universal","nonUniversal"]` | 可选字符串数组。两个范围取并集。省略表示不限范围，包含未标注的技能 |
+| `supportedOs` | `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` | 可选字符串数组，仅在 `os` 包含 `nonUniversal` 时允许。非通用技能须同时支持全部已选系统，通用技能仍保留 |
 
 | 界面名称 | Windows | Linux | macOS | Android | iOS | HarmonyOS |
 | --- | --- | --- | --- | --- | --- | --- |
 | 系统标识 | `win` | `linux` | `macos` | `Android` | `ios` | `HarmonyOS` |
 
-**先选范围，再选系统。** 省略这两个字段就不限制平台。只传 `{"os":"universal"}` 查全部六种系统都支持的技能，只传 `{"os":"nonUniversal"}` 查支持一到五种系统的技能。页面从“高级筛选”进入“环境与定位”，选择“非通用”后可勾选具体系统。
+**一次查找所有支持 Windows 的技能。** 在“高级筛选 → 环境与定位”同时勾选“通用”和“非通用”，再勾选 Windows。请求中的 `filters` 传 `{"os":["universal","nonUniversal"],"supportedOs":["win"]}`。继续勾选 Linux 后，通用技能仍全部保留，非通用技能须同时支持 Windows 和 Linux。两类均须满足访问权限及其他筛选条件。
 
-`{"os":"nonUniversal","supportedOs":["win","linux"]}` 要求两个系统都支持。支持 Windows、Linux 和 macOS 的技能符合条件，只支持其中一个或支持全部六种的均不符合。输入顺序和重复项不影响匹配、查询标识及续页。更改系统集合需从首屏重新检索。
+| 条件 | 参与筛选的版本 | 市场实测数量 |
+| --- | --- | ---: |
+| 省略两项 | 不限系统，包含未标注项 | 259 |
+| `"os":["universal"]` | 全部六种系统 | 211 |
+| `"os":["nonUniversal"]` | 一至五种系统 | 48 |
+| 两类都选，不选具体系统 | 仅有有效系统标注的版本 | 259 |
+| 两类都选，勾选 Windows | 通用 211 加非通用 45 | 256 |
+| 两类都选，勾选 Windows 和 Linux | 通用 211 加非通用 40 | 251 |
 
-**错误处理。** 标识区分大小写。遗漏非通用条件、传 `null`、空数组、单个字符串、无效标识或去重后选满六项均返回 HTTP 400，`msg` 指向 `filters.supportedOs` 并说明原因。若需全部六项，移除二级字段并改选 `universal`。有效条件无匹配时返回 HTTP 200 和空数组，仍需检查 `nextCursor`。
+以上为验收快照中同一成员在同一命名空间、`source=all` 下的 `data.total`。任务检索还要按相关性推荐，实际条数可能更少。当前快照全部有标注，因此不选和双选的数量恰好相同。
 
-**返回规则。** 无论请求是否指定系统，`data.items[].evaluation.supportedOs` 都列出推荐版本实际支持的全部系统，按上表顺序去重。版本卡片未标注、数组为空或含未知值时返回 `"os": null` 和 `"supportedOs": []`，不匹配任何明确的系统条件。
+**兼容与续页。** 新调用请用数组。旧字符串 `"os":"universal"` 和 `"os":"nonUniversal"` 分别等同于对应单元素数组。两个数组均按集合去重，交换顺序、重复选项或切换等价写法可以续页。增减范围或具体系统后需从首屏重新检索。网页取消“非通用”会清空二级条件。“全部”清除两项限制。
+
+**错误处理。** 标识区分大小写。两个字段均不可传空数组、`null`、非字符串元素或未知标识。`supportedOs` 只接受数组，去重后允许 1 至 5 项。未选择非通用时传入该字段，或选满六种系统都会返回 HTTP 400。`msg` 指向出错字段。需要全部六种时仅传 `{"os":["universal"]}`。合法零命中返回 HTTP 200，任务检索仍需检查 `nextCursor`。
+
+**返回规则。** `data.items[].evaluation.os` 仍为单个分类字符串或 `null`。`evaluation.supportedOs` 按上表系统顺序返回推荐版本实际支持的完整列表。例如请求 Windows 和 Linux 时，`xlsx` 仍返回 `["win","linux","macos"]`。卡片缺失、空或含未知标识时返回 `"os": null` 和 `"supportedOs": []`，不匹配任何明确的系统条件。
 
 ### 6.2 大类与专项能力 · 41 项
 
@@ -616,7 +630,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 ```json
 {
   "ootb": "yes",
-  "os": "nonUniversal",
+  "os": ["universal", "nonUniversal"],
   "supportedOs": ["win", "linux"],
   "labels": ["knowledge-work", "code"],
   "capabilities": ["数据分析", "PPT"],
@@ -668,11 +682,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 `GET /api/web/skills` 可使用同一 `filters` 对象的 JSON 字符串。`requests` 的 `params` 会完成 URL 编码。保留旧参数 `label`（可重复），与 `filters.labels` 及 `filters.capabilities` 一并取并集。`q` 为关键词，`namespace`、`source` 可选，`sort` 可用 `relevance`、`downloads`、`newest`，`page` 从 0 开始，`size` 默认 20，`include=labels` 返回标签。市场响应为 `items`、`total`、`page`、`size`，任务检索使用游标。
 
 ```python
-# 接在任一主示例后运行，复用 headers 和 payload
+# 接在第 4 节后运行，复用 headers 和 payload，比较同一组范围和系统条件
 market = requests.get(
     "https://registry.example/api/web/skills",
     headers=headers,
-    params={"q": "PDF", "page": 0, "size": 12, "include": "labels",
+    params={"source": "all", "page": 0, "size": 1,
             "filters": json.dumps(payload["filters"], ensure_ascii=False)},
     timeout=(10, 60), allow_redirects=False,
 )

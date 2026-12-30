@@ -35,7 +35,7 @@ it('keeps specialties independent of categories and submits only applied constra
   expect(onChange).not.toHaveBeenCalled()
   fireEvent.click(screen.getByText(/search.market.apply/))
   expect(onChange).toHaveBeenCalledWith({
-    labels: ['code'], capabilities: ['数据分析'], ootb: 'yes', os: 'nonUniversal',
+    labels: ['code'], capabilities: ['数据分析'], ootb: 'yes', os: ['nonUniversal'],
     domain: ['均衡'], orientation: ['均衡'], quality: { safety: { in: ['Poor', 'Good'] }, actionability: { min: 'Average' } },
   })
 })
@@ -45,9 +45,9 @@ it('retains old category URLs and does not serialize empty constraints', () => {
   expect(filterParams(old)).toEqual({ label: 'code' })
   expect(filterParams({ labels: [], domain: [], os: undefined })).toEqual({ label: '' })
   expect(filterParams(withGrade(old, 'safety', { in: [] }))).toEqual({ label: 'code' })
-  const params = filterParams({ ...old, capabilities: ['数据分析', 'PPT', 'PPT'], os: 'universal' })
+  const params = filterParams({ ...old, capabilities: ['数据分析', 'PPT', 'PPT'], os: ['universal'] })
   expect(readFilterParams(JSON.parse(JSON.stringify(params.filters)))).toEqual({
-    labels: ['code'], capabilities: ['PPT', '数据分析'], os: 'universal',
+    labels: ['code'], capabilities: ['PPT', '数据分析'], os: ['universal'],
   })
   expect(() => readFilterParams({ capabilities: 'PPT' })).toThrow()
   expect(() => readFilterParams({ quality: { safety: { in: [], min: 'Poor' } } })).toThrow()
@@ -61,9 +61,9 @@ it('requires every supported system and clears children on branch changes and re
   const click = (key: string) => fireEvent.click(screen.getByText('search.advanced.' + key))
   click('title')
   click('profile')
-  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByText('search.advanced.systemNames.win')).toBeNull()
   click('nonUniversal')
-  const boxes = screen.getAllByRole('checkbox')
+  const boxes = screen.getAllByRole('checkbox', { name: /systemNames/ })
   expect(boxes).toHaveLength(6)
   boxes.forEach(input => fireEvent.click(input))
   expect(screen.getByRole('alert').textContent).toContain('systemConflict')
@@ -72,35 +72,56 @@ it('requires every supported system and clears children on branch changes and re
   fireEvent.click(apply)
   expect(onChange).not.toHaveBeenCalled()
   click('useUniversal')
-  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByText('search.advanced.systemNames.win')).toBeNull()
   expect(apply.hasAttribute('disabled')).toBe(false)
   click('nonUniversal')
-  expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(0)
+  expect(screen.queryAllByRole('checkbox', { name: /systemNames/, checked: true })).toHaveLength(0)
   click('systemNames.win')
+  click('universal')
+  expect(screen.getByRole('checkbox', { name: /systemNames.win/ }).getAttribute('type')).toBe('checkbox')
+  click('universal')
+  expect(screen.getByText('search.advanced.unionRule')).toBeTruthy()
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(3)
+  click('nonUniversal')
+  expect(screen.queryByText('search.advanced.systemNames.win')).toBeNull()
+  expect(screen.getAllByRole('checkbox', { checked: true })).toHaveLength(1)
   click('allSystems')
-  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByText('search.advanced.systemNames.win')).toBeNull()
   click('nonUniversal')
   click('systemNames.linux')
   click('clear')
-  expect(screen.queryByRole('checkbox')).toBeNull()
+  expect(screen.queryByText('search.advanced.systemNames.win')).toBeNull()
   click('nonUniversal')
   click('systemNames.linux')
   click('systemNames.win')
   fireEvent.click(apply)
-  expect(onChange).toHaveBeenCalledWith({ os: 'nonUniversal', supportedOs: ['win', 'linux'] })
+  expect(onChange).toHaveBeenCalledWith({ os: ['nonUniversal'], supportedOs: ['win', 'linux'] })
 })
 
 it('normalizes shared URLs, rejects conflicts and omits empty or stale selections', () => {
   const input = { os: 'nonUniversal', supportedOs: ['linux', 'win', 'win'] } as const
-  const expected = { os: 'nonUniversal', supportedOs: ['win', 'linux'] }
+  const expected = { os: ['nonUniversal'], supportedOs: ['win', 'linux'] }
   expect(readFilterParams(input)).toEqual(expected)
-  expect(filterParams({ os: input.os, supportedOs: [...input.supportedOs] }).filters).toEqual(expected)
-  expect(filterParams({ os: 'nonUniversal', supportedOs: [] }).filters).toEqual({ os: 'nonUniversal' })
-  expect(filterParams({ os: 'universal', supportedOs: ['win'] }).filters).toEqual({ os: 'universal' })
+  expect(filterParams({ os: [input.os], supportedOs: [...input.supportedOs] }).filters).toEqual(expected)
+  expect(filterParams({ os: ['nonUniversal'], supportedOs: [] }).filters).toEqual({ os: ['nonUniversal'] })
+  expect(filterParams({ os: ['universal'], supportedOs: ['win'] }).filters).toEqual({ os: ['universal'] })
   for (const value of [undefined, 'universal']) {
     expect(() => readFilterParams({ os: value, supportedOs: ['win'] })).toThrow()
   }
   for (const value of [null, 'win', [], ['windows'], ['win', 'linux', 'macos', 'Android', 'ios', 'HarmonyOS']]) {
-    expect(() => readFilterParams({ os: 'nonUniversal', supportedOs: value })).toThrow()
+    expect(() => readFilterParams({ os: ['nonUniversal'], supportedOs: value })).toThrow()
+  }
+})
+
+
+it('keeps both ranges distinct from omission and normalizes the route and request in the same order', () => {
+  const both = ['universal', 'nonUniversal']
+  const clean = readFilterParams({ os: ['nonUniversal', 'universal', 'nonUniversal'], supportedOs: ['win', 'win'] })
+  expect(clean).toEqual({ os: both, supportedOs: ['win'] })
+  expect(filterParams(clean!).filters).toEqual(clean)
+  expect(filterParams({ os: ['nonUniversal', 'universal'] }).filters).toEqual({ os: both })
+  expect(readFilterParams({ os: 'universal' })).toEqual({ os: ['universal'] })
+  for (const os of [null, [], ['bad'], [1], ['universal', false]]) {
+    expect(() => readFilterParams({ os })).toThrow()
   }
 })

@@ -1,12 +1,21 @@
 import type { components } from '@/api/generated/schema'
 import { qualityFields } from '@/features/skill/evaluation'
 
-export type SkillFilters = components['schemas']['SkillSearchFilters']
+type ApiFilters = components['schemas']['SkillSearchFilters']
+type Coverage = Extract<NonNullable<ApiFilters['os']>, string>
+// Normalize old scalar URLs once, before creating query keys or serializing requests.
+export type SkillFilters = Omit<ApiFilters, 'os'> & { os?: Coverage[] }
+export const coverageOptions = ['universal', 'nonUniversal'] as const satisfies readonly Coverage[]
 export type SupportedOs = NonNullable<SkillFilters['supportedOs']>[number]
 export const supportedSystems = ['win', 'linux', 'macos', 'Android', 'ios', 'HarmonyOS'] as const satisfies readonly SupportedOs[]
 
 export function withOperatingSystem(value: SkillFilters, os?: SkillFilters['os']): SkillFilters {
-  return { ...value, os, supportedOs: os === 'nonUniversal' ? value.supportedOs : undefined }
+  const selected = coverageOptions.filter(range => os?.includes(range))
+  return {
+    ...value,
+    os: selected.length ? selected : undefined,
+    supportedOs: selected.includes('nonUniversal') ? value.supportedOs : undefined,
+  }
 }
 
 export function toggleSystem(value: SkillFilters, system: SupportedOs): SkillFilters {
@@ -27,20 +36,28 @@ const strings = (value: unknown) => Array.isArray(value) && value.length > 0 && 
 
 export function readFilterParams(value: unknown): SkillFilters | undefined {
   if (value === undefined) return undefined
-  if (!record(value) || !Object.entries(value).every(([key, v]) => {
+  if (!record(value)) throw new Error('Invalid search filters')
+  const raw = Array.isArray(value.os) ? value.os : value.os === undefined ? [] : [value.os]
+  if ((value.os !== undefined && !raw.length) || raw.some(v => !coverageOptions.includes(v))) {
+    throw new Error('Invalid search filters')
+  }
+  const os = coverageOptions.filter(v => raw.includes(v))
+  if (!Object.entries(value).every(([key, v]) => {
+    if (key === 'os') return true
     if (key === 'supportedOs') {
-      return value.os === 'nonUniversal' && Array.isArray(v) && v.length > 0 &&
+      return os.includes('nonUniversal') && Array.isArray(v) && v.length > 0 &&
         v.every(os => supportedSystems.includes(os)) && new Set(v).size < supportedSystems.length
     }
-    if (key === 'ootb' || key === 'os') return typeof v === 'string' && !!v
+    if (key === 'ootb') return typeof v === 'string' && !!v
     if (['labels', 'capabilities', 'domain', 'orientation'].includes(key)) return strings(v)
     return key === 'quality' && record(v) && Object.entries(v).every(([field, rule]) =>
       qualityFields.some(name => name === field) && record(rule) && Object.keys(rule).length === 1 &&
       (typeof rule.min === 'string' || strings(rule.in)))
   })) throw new Error('Invalid search filters')
-  const filters = value as SkillFilters
-  if (!filters.supportedOs) return filters
-  return { ...filters, supportedOs: supportedSystems.filter(os => filters.supportedOs?.includes(os)) }
+  const filters = { ...value } as SkillFilters
+  if (os.length) filters.os = os
+  if (filters.supportedOs) filters.supportedOs = supportedSystems.filter(system => filters.supportedOs?.includes(system))
+  return filters
 }
 
 export function toggle<T extends string>(values: T[] = [], value: T): T[] {
@@ -59,7 +76,8 @@ export function filterParams(filters: SkillFilters): { label: string; filters?: 
   const clean = Object.fromEntries(Object.entries(filters)
     .filter(([, value]) => value && (!Array.isArray(value) || value.length > 0))
     .map(([key, value]) => [key, Array.isArray(value) ? [...new Set(value)].sort() : value])) as SkillFilters
-  if (clean.os !== 'nonUniversal') delete clean.supportedOs
+  if (clean.os) clean.os = coverageOptions.filter(range => clean.os?.includes(range))
+  if (!clean.os?.includes('nonUniversal')) delete clean.supportedOs
   else if (clean.supportedOs) clean.supportedOs = supportedSystems.filter(os => clean.supportedOs?.includes(os))
   if (!Object.keys(clean).length) return { label: '' }
   if (Object.keys(clean).length === 1 && clean.labels?.length === 1) return { label: clean.labels[0] }
