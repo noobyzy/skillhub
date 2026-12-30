@@ -1,9 +1,11 @@
+import { LandingApiGuide } from '@/features/search/landing-api-guide'
 import { DiscoveryModelDialog } from '@/features/search/discovery-model-dialog'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
 import {
   ArrowRight,
+  BookOpen,
   CheckCircle2,
   Clock3,
   GitBranch,
@@ -291,6 +293,7 @@ function LandingIntroduction() {
     navigate({ to: `/space/${namespace}/${encodeURIComponent(slug)}` })
   }
 
+  const showApiGuide = import.meta.env.VITE_SKILLHUB_DISCOVERY_ENABLED === 'true' && settings.sections.quickStart.enabled
   const heroView = useInView()
   const featuresView = useInView()
   const quickStartView = useInView()
@@ -395,6 +398,9 @@ function LandingIntroduction() {
               >
                 {text('hero', 'secondaryActionLabel')} <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
               </Link>}
+              {showApiGuide && <a href="#task-api" data-analytics-id="guide.api.jump" className="btn-pill btn-pill-outline inline-flex items-center gap-2">
+                <BookOpen className="size-4" aria-hidden />{t('apiGuide.link')}
+              </a>}
               <DiscoveryModelDialog />
             </div>
 
@@ -412,7 +418,7 @@ function LandingIntroduction() {
         </div>
       </main>}
 
-      {settings.sections.hero.enabled && <div className={APP_FRAME_CLASS_NAME}><div className="h-px bg-border/70" /></div>}
+      {showApiGuide ? <LandingApiGuide /> : settings.sections.hero.enabled && <div className={APP_FRAME_CLASS_NAME}><div className="h-px bg-border/70" /></div>}
 
       {settings.sections.capabilities.enabled && <section ref={featuresView.ref} className={`[overflow-wrap:anywhere] relative z-10 w-full bg-background py-16 scroll-fade-up${featuresView.inView ? ' in-view' : ''} md:py-20`}>
         <div className={APP_FRAME_CLASS_NAME}>

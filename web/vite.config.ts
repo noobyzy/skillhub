@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { renderApiGuide } from './src/docs/render-api-guide'
 import { validateBasePath } from './base-path-config'
 
 const JS_BUILD_TARGET = 'es2020'
@@ -13,11 +14,24 @@ const safeHostPattern = /^(?:[A-Za-z0-9.-]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?$
 function registryGuidePlugin(): Plugin {
   const basePrefix = basePath === '/' ? '' : basePath.slice(0, -1)
   const guidePath = `${basePrefix}/registry/skill.md`
+  const discoveryPath = 'task-discovery-api.md'
+  let discoveryGuide: string | undefined
   const guideTemplatePath = `${basePrefix}/registry/skill.md.template`
 
   return {
     name: 'skillhub-cli-guide',
+    configResolved(config) {
+      if (config.env.VITE_SKILLHUB_DISCOVERY_ENABLED === 'true') {
+        discoveryGuide = renderApiGuide(
+          readFileSync(path.resolve(__dirname, 'src/docs/task-discovery-api.md'), 'utf8'),
+          config.env.VITE_SKILLHUB_PUBLIC_URL,
+        )
+      }
+    },
     generateBundle() {
+      if (discoveryGuide) {
+        this.emitFile({ type: 'asset', fileName: discoveryPath, source: discoveryGuide })
+      }
       this.emitFile({
         type: 'asset',
         fileName: 'registry/skill.md',
@@ -31,6 +45,11 @@ function registryGuidePlugin(): Plugin {
       return () => {
         server.middlewares.use((request, response, next) => {
           const requestPath = new URL(request.originalUrl ?? request.url ?? '/', 'http://localhost').pathname
+          if (requestPath === `${basePrefix}/${discoveryPath}` && discoveryGuide) {
+            response.setHeader('Content-Type', 'text/markdown; charset=utf-8')
+            response.end(discoveryGuide)
+            return
+          }
           if (requestPath === guideTemplatePath) {
             response.statusCode = 404
             response.end('Not Found')
