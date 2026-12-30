@@ -61,3 +61,11 @@ Delayed embeddings, visibility changes and version promotion can race; all three
 ## Explicit task plans
 
 Keep direct queries as the default. For automatic requests derive a bounded summary, ordered steps and constraints. For manual requests take each nonblank line in order. Batch the overview and steps in one embedding request. Fuse eligible lexical and vector lists per step and interleave unique versions before selecting the next 20. Ground each assignment in a numbered excerpt. Preserve pagination, rechecking live access. Bind plans to reader, task, model and cursor. Configuration changes replace the model clients atomically. Isolate vector generations by endpoint and model. Keep credentials server-side and use separate concurrency and time limits.
+
+## Cross-step recommendations
+
+In planned modes the selector emits a candidate number, a step number, an excerpt number, a 1–100 fit score and a specialist flag for each grounded association. Validate the numbers against the supplied candidates, steps and excerpts. Retain the highest valid score per pair. Cap the requested output at 64 associations for the existing completion budget. Keep compatibility fields and expose localized evidence per association.
+
+Represent up to eight actions with a bit mask. For each version and reachable mask consider all nonempty subsets of its remaining supported steps. Descending mask order prevents charging one version twice. Both objectives cover the union of supported steps. Primary utility is the sum of fit scores, three extra points for each specialist match and five per distinct skill. Minimum cover minimizes the number of distinct versions first, then maximizes fit including the specialist bonus. Preserve the existing solution on a tie. Zero means unmatched. Positions in both solutions refer to the concatenated pages.
+
+Store immutable numerical prefixes behind opaque cursors in a process-local cache of 1024 entries for ten minutes. Retry branches cannot overwrite each other. Always validate the underlying reader, flags, query, model and ordered live version fingerprint. Expiration requires restarting. Multi-node deployments need request affinity. Request a full selector window in the Web to avoid repeatedly scoring a partially consumed batch. A shared version gets one detail link and secondary rows link back to its owning card.

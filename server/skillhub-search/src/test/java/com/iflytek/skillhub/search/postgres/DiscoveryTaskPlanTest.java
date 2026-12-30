@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.search.postgres;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.skillhub.search.SkillDiscoveryQueryService.StepMatch;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
@@ -46,13 +47,36 @@ class DiscoveryTaskPlanTest {
         var candidates = List.of(new DiscoveryTaskSelector.Candidate("A", "Headline\nTranscribes audio"),
                 new DiscoveryTaskSelector.Candidate("B", "Edits spreadsheets"));
         when(selector.generate(any(), any(), any())).thenReturn(mapper.readTree("""
-                {"selections":[{"id":1,"stepIds":[1,9],"excerpt":2},{"id":2,"stepIds":[2],"excerpt":33}]}
+                {"selections":[
+                  {"id":1,"stepId":1,"score":75,"specialist":false,"excerpt":1},
+                  {"id":1,"stepId":1,"score":98,"specialist":true,"excerpt":2},
+                  {"id":1,"stepId":9,"score":85,"specialist":true,"excerpt":2},
+                  {"id":2,"stepId":2,"score":90,"specialist":true,"excerpt":33},
+                  {"id":2,"stepId":2,"score":0,"specialist":true,"excerpt":1},
+                  {"id":2,"stepId":2,"score":101,"specialist":true,"excerpt":1},
+                  {"id":2,"stepId":2,"score":"90","specialist":true,"excerpt":1},
+                  {"id":2,"stepId":2,"score":90,"specialist":1,"excerpt":1}]}
                 """), mapper.readTree("""
-                {"selections":[{"id":1,"stepIds":[2],"excerpt":0}]}
+                {"selections":[{"id":1,"stepId":2,"score":85,"specialist":false,"excerpt":0}]}
                 """));
-        assertThat(plan.select(selector, "test", candidates)).containsOnly(
-                entry(0, new DiscoveryTaskPlan.Match("Transcribes audio", List.of(1))));
+        assertThat(plan.select(selector, "test", candidates)).containsOnly(entry(0, new DiscoveryTaskPlan.Match(
+                "Transcribes audio", List.of(new StepMatch(1, 98, true, "Transcribes audio")))));
         assertThatThrownBy(() -> plan.select(selector, "test", candidates)).isInstanceOf(DiscoveryUnavailableException.class);
+    }
+
+    @Test
+    void selectsIndependentGroundedEvidenceInOneRequest() throws Exception {
+        var plan = DiscoveryTaskPlan.manual("audio\nxls");
+        var candidates = List.of(new DiscoveryTaskSelector.Candidate("A", "Transcribes audio\nEdits spreadsheets"));
+        when(selector.generate(any(), any(), any())).thenReturn(mapper.readTree("""
+                {"selections":[{"id":1,"stepId":2,"score":92,"specialist":true,"excerpt":2},
+                               {"id":1,"stepId":1,"score":75,"specialist":false,"excerpt":1}]}
+                """));
+        var matches = plan.select(selector, "test", candidates);
+        assertThat(matches.get(0).stepMatches()).containsExactly(
+                new StepMatch(1, 75, false, "Transcribes audio"), new StepMatch(2, 92, true, "Edits spreadsheets"));
+        assertThat(matches.get(0).evidence()).isEqualTo("Edits spreadsheets");
+        verify(selector).generate(any(), any(), any());
     }
 
     @Test

@@ -60,3 +60,10 @@
 - [x] Direct, automatic and manual requests with bounded caches, balanced ranking and evidence.
 - [x] Homepage administration with protected credentials, model generation isolation and separate inference limits.
 - [x] Generated contracts, localized grouped UI, browser and service integration checks.
+
+## Cross-step skill assignment
+
+- [x] P0 Render one pinned card, per-action evidence and focusable reuse references.
+- [x] P1 Add per-step scores to the current selector and optimize assignments over loaded pages.
+- [x] P2 Show coverage, distinct and shared counts and the exact smallest installation set.
+- [x] Verify algorithm, cursor isolation, generated types, PostgreSQL, call counts, mobile and desktop navigation.

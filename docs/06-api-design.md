@@ -441,6 +441,12 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 可选字段 `mode` 默认为 `direct`，保留原流程。`auto` 由 LLM 将任务拆解成 1–8 个步骤，`manual` 使用 `task` 中的 2–8 个非空行，每行一步。后两种模式依赖向量与模型筛选，使用按步骤均衡的候选列表。响应的 `data.steps` 返回步骤文本数组，各结果的 `stepIds` 是从 1 开始的步骤编号数组。续查必须沿用模式、任务、身份和过滤条件。过期后若计划或候选有变化，请从第一页重新搜索。
 
+在 `auto` 和 `manual` 中，`items[].stepMatches` 列出每个步骤的 `stepId`、`score`（1–100 的匹配分）、`specialist`（是否为技能的核心用途）及 `fitReason`（该步骤的本地化原文摘录）。原有 `stepIds` 和单条 `fitReason` 仍保留。评分来自本批筛选，不能当作向量相似度或成功概率。
+
+`data.recommendation.primary` 是各步首选，`minimum` 是覆盖已匹配步骤所需技能数量最少的分配。两者均按 `steps` 顺序排列，值为**从第一页起顺序拼接所有 `items` 后的 1 基位置**，0 代表该步骤还没有匹配。请先追加本页结果，再用最新响应替换整个分配，包括空页。不要用单页 `rank` 作为跨页位置。例如第一批返回 A、B，第二批返回 C。新首选 `[1,3,0]` 表示第一步选 A、第二步选 C、第三步暂缺。若最少组合是 `[1,1,0]`，则 A 可用于前两步。
+
+分步游标由同一服务进程保存 10 分钟，最多 1024 个。只保存原始游标、模式、时间和数值评分，重试可沿同一前缀继续。过期、进程切换、缓存淘汰或候选校验失败返回 400，此时重新发起搜索。多实例部署需要将同一次搜索的分步请求路由至同一实例。`direct` 的响应和游标保持原有行为。
+
 超级管理员可通过 `GET /api/v1/admin/discovery-models` 读取 `embedding`、`llm` 和 `indexReady`。`PUT /api/v1/admin/discovery-models/{kind}` 独立保存其中一种模型，kind 为 embedding 或 llm。提交当前 `revision`、`url`、`model`、`maxConcurrency`、`timeoutSeconds` 和可选只写字段 `key`。仅在地址不变时可省略密钥。提交当前 revision 和 `reset: true` 可恢复该模型的部署默认值。响应不缓存，只暴露密钥配置状态。需会话 CSRF 保护。部署和索引切换见[模型设置](skill-cards.md#首页模型设置)。
 
 普通配置使用词法召回，无需安装 pgvector。验证环境可设置 `skillhub.discovery.mode=vector`，并在 PostgreSQL 安装与主版本匹配的 pgvector 扩展文件。应用数据库用户需要初始化 `vector` 扩展和 `skill_discovery_embedding` 表的权限。两路召回均在用户可见范围内检索，各取最多 `topK` 条，合并去重后保留前 `topK` 条。

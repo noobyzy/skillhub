@@ -24,3 +24,7 @@ Affects the search and app modules, route and token policy, OpenAPI and generate
 ## Extension for workflows and model administration
 
 A single long query can bury a required action. Let the reader choose direct search, automatic planning or an explicit list of tasks. Let super administrators maintain independent inference providers on the home page.
+
+## Reuse across workflow steps
+
+Show a pinned skill once, retain evidence for every supported action and give readers both a best-fit assignment and a smallest set of skills to install. Derive both from the same selection call.

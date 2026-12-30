@@ -142,3 +142,15 @@ Release SHALL require at least eight Hit@5 successes among ten held-out tasks in
 #### Scenario: Configuring models
 - **WHEN** a super administrator saves a provider on the homepage
 - **THEN** the registry SHALL persist its base URL, write-only key, model, concurrency and timeout independently of the other provider. Changed embedding spaces SHALL never mix. Ordinary users SHALL have no read or write access to settings.
+
+### Requirement: Cross-step skill assignment
+
+#### Scenario: Multiple steps share a candidate
+- **WHEN** planned search finds one version supporting multiple actions
+- **THEN** each supported step SHALL have a separate validated fit score and excerpt from the current selection call. The Web SHALL display one full card per pinned version and provide keyboard-accessible references and step evidence on other matches.
+- **AND** the registry SHALL compute a primary assignment favoring close specialist alternatives while permitting stronger shared matches, and an exact minimum cover of all matched steps in the loaded results. Neither choice triggers installation.
+
+#### Scenario: Continuing the assignment
+- **WHEN** a reader loads another page including an empty page
+- **THEN** the registry SHALL assign over the complete verified prefix without extra planning, embedding or selection calls for assignment. The Web SHALL retain unmatched steps, update both summaries and keep previous versions reachable.
+- **AND** mismatched, expired or evicted planned cursors SHALL require a restart. Direct search keeps its existing contract.

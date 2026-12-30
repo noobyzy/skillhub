@@ -8,8 +8,10 @@ public interface SkillDiscoveryQueryService {
     int MIN_TOP_K = 10;
     int MAX_TOP_K = 500;
 
+    record StepMatch(int stepId, int score, boolean specialist, String evidence) {}
+
     record Hit(String namespace, String slug, String version, String displayName, String summary,
-               String source, String matchType, String evidence, List<Integer> stepIds) {
+               String source, String matchType, String evidence, List<StepMatch> stepMatches) {
         public Hit(String namespace, String slug, String version, String displayName, String summary,
                    String source, String matchType, String evidence) {
             this(namespace, slug, version, displayName, summary, source, matchType, evidence, List.of());

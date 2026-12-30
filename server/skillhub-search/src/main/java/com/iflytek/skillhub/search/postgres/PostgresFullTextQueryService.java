@@ -601,7 +601,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                     (String) row[4], (String) row[5], Boolean.TRUE.equals(row[6]) ? "github" : "platform",
                     Boolean.TRUE.equals(candidate[1]) ? "exact" : matchTypes.getOrDefault(candidate[0], "lexical"),
                     recommend ? evidence.get(candidate[0]).evidence() : null,
-                    recommend ? evidence.get(candidate[0]).stepIds() : List.of()));
+                    recommend ? evidence.get(candidate[0]).stepMatches() : List.of()));
         }
         if (offset == candidates.size()) return new Page(hits, null, steps);
         if (fingerprint == null) {

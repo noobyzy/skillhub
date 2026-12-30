@@ -14698,12 +14698,27 @@ export interface components {
             matchType: "exact" | "lexical" | "semantic" | "hybrid";
             fitReason: string;
             stepIds?: number[];
+            stepMatches?: components["schemas"]["SkillDiscoveryStepMatch"][];
+        };
+        /** @description One entry per step. Values are 1-based positions in all items loaded through this page, or 0 for an unmatched step. */
+        SkillDiscoveryRecommendation: {
+            primary: number[];
+            minimum: number[];
         };
         SkillDiscoveryResponse: {
             items: components["schemas"]["SkillDiscoveryItem"][];
             /** @description Present while candidates remain, even when the current page is empty */
             nextCursor?: string;
             steps?: string[];
+            recommendation?: components["schemas"]["SkillDiscoveryRecommendation"];
+        };
+        SkillDiscoveryStepMatch: {
+            /** Format: int32 */
+            stepId: number;
+            /** Format: int32 */
+            score: number;
+            specialist: boolean;
+            fitReason: string;
         };
         OrganizationOidcLinkStartRequest: {
             publicHandle: string;

@@ -120,7 +120,7 @@ class SkillDiscoveryControllerTest {
     @Test
     void enforcesPlanModesAndManualStepCount() throws Exception {
         when(search.discover(any(), eq("reader"), any(), any())).thenReturn(new SkillDiscoveryResponse(
-                List.of(), null, List.of("a", "b")));
+                List.of(), null, List.of("a", "b"), null));
         mvc.perform(session("{\"task\":\"a\\nb\",\"mode\":\"manual\"}").with(csrf()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.steps[1]").value("b"));
         verify(search).discover(argThat(r -> r.mode().equals("manual") && r.task().equals("a\nb")), eq("reader"), any(), any());

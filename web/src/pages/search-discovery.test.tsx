@@ -95,17 +95,70 @@ it('renders a 200-character evidence quote in full with the localized reason', a
 
 it.each(['manual', 'auto'] as const)('groups %s matches while preserving uncovered steps and the mode on pagination', async method => {
   const steps = ['转写录音', '整理表格', '制作幻灯片']
-  vi.mocked(discoverSkills).mockResolvedValueOnce({ steps, items: [{ ...note, stepIds: [1, 2] }], nextCursor: 'more' })
-    .mockResolvedValueOnce({ steps, items: [{ ...note, slug: 'slides', stepIds: [3] }] })
+  const shared = { ...note, stepIds: [1, 2], stepMatches: [
+    { stepId: 1, score: 92, specialist: false, fitReason: 'Transcribes recordings' },
+    { stepId: 2, score: 96, specialist: true, fitReason: 'Creates tables' },
+  ] }
+  vi.mocked(discoverSkills).mockResolvedValueOnce({
+    steps, items: [shared], nextCursor: 'more', recommendation: { primary: [1, 1, 0], minimum: [1, 1, 0] },
+  }).mockResolvedValueOnce({
+    steps, items: [{ ...note, slug: 'slides', displayName: 'Slides', stepIds: [3] }, {
+      ...note, slug: 'audio', displayName: 'Audio', stepIds: [1],
+    }], recommendation: { primary: [3, 1, 2], minimum: [1, 1, 2] },
+  })
   render(<QueryClientProvider client={new QueryClient()}>
     <TaskDiscovery method={method} task={steps.join('\n')} run={2} viewer="reader" signedIn source="all"
       namespace="" locale="zh" onDismiss={vi.fn()} />
   </QueryClientProvider>)
   await screen.findByText('search.discovery.uncovered')
-  expect(screen.getAllByText('team/notes@1.0.2')).toHaveLength(2)
-  expect(vi.mocked(discoverSkills).mock.calls[0][0]).toMatchObject({ mode: method, task: steps.join('\n') })
+  expect(screen.getAllByText('team/notes@1.0.2')).toHaveLength(1)
+  expect(screen.getAllByText('search.discovery.primary')).toHaveLength(2)
+  const quote = screen.getByText('Transcribes recordings')
+  expect(quote.hidden).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'search.discovery.showEvidence' }))
+  expect(quote.hidden).toBe(false)
+  fireEvent.click(screen.getByRole('button', { name: 'search.discovery.hideEvidence' }))
+  expect(quote.hidden).toBe(true)
+  expect(screen.getByText('Creates tables')).toBeTruthy()
+  expect(screen.getByText('search.discovery.alsoMatches')).toBeTruthy()
+  const card = screen.getByText('team/notes@1.0.2').closest('li')!
+  card.scrollIntoView = vi.fn()
+  expect(card.parentElement?.previousElementSibling?.textContent).toContain('整理表格')
+  for (const button of screen.getAllByRole('button', { name: /search.discovery.reuse|Notes/ })) {
+    fireEvent.click(button)
+    expect(document.activeElement).toBe(card)
+  }
+  expect(card.scrollIntoView).toHaveBeenCalledTimes(2)
+  expect(discoverSkills).toHaveBeenCalledOnce()
+  expect(vi.mocked(discoverSkills).mock.calls[0][0]).toMatchObject({ mode: method, limit: 20, task: steps.join('\n') })
   fireEvent.click(screen.getByRole('button', { name: 'search.market.loadMore' }))
   await screen.findByText('team/slides@1.0.2')
   expect(vi.mocked(discoverSkills).mock.calls[1][0]).toMatchObject({ mode: method, cursor: 'more' })
   expect(screen.queryByText('search.discovery.uncovered')).toBeNull()
+  expect(screen.getAllByText('search.discovery.primary')).toHaveLength(3)
+  expect(screen.getByText('team/audio@1.0.2').closest('li')?.textContent).toContain('search.discovery.primary')
+  expect(screen.getAllByRole('button', { name: /search.discovery.stepNumbers/ })).toHaveLength(2)
+  expect(screen.getAllByText('team/notes@1.0.2')).toHaveLength(1)
+  expect(discoverSkills).toHaveBeenCalledTimes(2)
+})
+
+it('merges only identical versions across pages and retains older step evidence', async () => {
+  const steps = ['A', 'B']
+  vi.mocked(discoverSkills).mockResolvedValueOnce({
+    steps, items: [{ ...note, stepIds: [1] }], nextCursor: 'more',
+  }).mockResolvedValueOnce({
+    steps, items: [{ ...note, stepIds: [2], fitReason: 'Second step' },
+      { ...note, latestVersion: '2.0.0', stepIds: [2], fitReason: 'Newer' }],
+    recommendation: { primary: [1, 3], minimum: [1, 2] },
+  })
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TaskDiscovery method="manual" task="A&#10;B" run={2} viewer="reader" signedIn source="all"
+      namespace="" locale="zh" onDismiss={vi.fn()} />
+  </QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'search.market.loadMore' }))
+  await screen.findByText('team/notes@2.0.0')
+  expect(screen.getAllByText('team/notes@1.0.2')).toHaveLength(1)
+  expect(screen.getByText('Second step')).toBeTruthy()
+  expect(screen.getByText(note.fitReason)).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: /search.discovery.stepNumbers/ })).toHaveLength(1)
 })
