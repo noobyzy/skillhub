@@ -79,4 +79,4 @@
 
 - [x] Share eligibility and version details across modes and verify pagination and access.
 - [x] Regenerate types and add marketplace controls in all locales.
-- [ ] Verify PostgreSQL, client compatibility, isolated HTTPS and live deployment.
+- [x] Verify PostgreSQL, client compatibility, isolated HTTPS and live deployment.
