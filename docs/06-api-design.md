@@ -447,6 +447,14 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 分步游标由同一服务进程保存 10 分钟，最多 1024 个。只保存原始游标、模式、时间和数值评分，重试可沿同一前缀继续。过期、进程切换、缓存淘汰或候选校验失败返回 400，此时重新发起搜索。多实例部署需要将同一次搜索的分步请求路由至同一实例。`direct` 的响应和游标保持原有行为。
 
+#### 自动拆解进度流
+
+首次请求 `mode=auto` 且不带 `cursor` 时，可加请求头 `X-Discovery-Progress: true`。认证、CSRF、输入校验和限流与普通请求相同。响应为 UTF-8 编码的 `application/x-ndjson`，每行是一个完整的 JSON 对象。未指定该请求头、手动分步、直接搜索和续页仍使用普通 JSON。客户端根据实际 Content-Type 解析，无需重发请求。
+
+进度行包含 `stage` 和 `steps`。`PLANNING` 的步骤列表为空，`RETRIEVING` 开始返回已拆解的步骤，`SELECTING` 表示正在筛选候选，`ASSEMBLING` 表示正在汇总结果。没有候选时可跳过 `SELECTING`。事件不包含候选文档和模型推理内容。
+
+最后一行是常规 API 响应，`code=0` 时从 `data` 读取搜索结果。首行发送前的错误仍通过 HTTP 状态码返回。发送后不可改写 HTTP 状态，需检查末行的 `code`，例如模型超时为 503。缺少结束行、传输中断或格式错误都应提示重试。每次 LLM 调用默认超时 60 秒，规划与筛选分别计时。Embedding 单次调用默认 30 秒。
+
 超级管理员可通过 `GET /api/v1/admin/discovery-models` 读取 `embedding`、`llm` 和 `indexReady`。`PUT /api/v1/admin/discovery-models/{kind}` 独立保存其中一种模型，kind 为 embedding 或 llm。提交当前 `revision`、`url`、`model`、`maxConcurrency`、`timeoutSeconds` 和可选只写字段 `key`。仅在地址不变时可省略密钥。提交当前 revision 和 `reset: true` 可恢复该模型的部署默认值。响应不缓存，只暴露密钥配置状态。需会话 CSRF 保护。部署和索引切换见[模型设置](skill-cards.md#首页模型设置)。
 
 普通配置使用词法召回，无需安装 pgvector。验证环境可设置 `skillhub.discovery.mode=vector`，并在 PostgreSQL 安装与主版本匹配的 pgvector 扩展文件。应用数据库用户需要初始化 `vector` 扩展和 `skill_discovery_embedding` 表的权限。两路召回均在用户可见范围内检索，各取最多 `topK` 条，合并去重后保留前 `topK` 条。

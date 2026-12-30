@@ -5,7 +5,11 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.ratelimit.RateLimiter;
 import com.iflytek.skillhub.dto.SkillDiscoveryRequest;
 import com.iflytek.skillhub.dto.SkillDiscoveryResponse;
+import com.iflytek.skillhub.search.SkillDiscoveryQueryService.Progress;
+import com.iflytek.skillhub.search.SkillDiscoveryQueryService.Stage;
+import com.iflytek.skillhub.search.postgres.DiscoveryUnavailableException;
 import com.iflytek.skillhub.service.SkillDiscoveryAppService;
+import java.util.function.Consumer;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
 import java.util.Set;
@@ -23,6 +27,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -115,6 +120,56 @@ class SkillDiscoveryControllerTest {
         mvc.perform(session("{\"task\":\"agenda\"}").with(csrf())).andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value(429));
         verifyNoInteractions(search);
+    }
+
+    @Test
+    void streamsOnlyTheRequestedAutoPageAndEndsWithOneEnvelope() throws Exception {
+        when(search.discover(any(), eq("reader"), any(), any(), any())).thenAnswer(call -> {
+            Consumer<Progress> callback = call.getArgument(4);
+            callback.accept(new Progress(Stage.PLANNING, List.of()));
+            callback.accept(new Progress(Stage.RETRIEVING, List.of("音频转写", "create slides")));
+            return new SkillDiscoveryResponse(List.of(), null, List.of("音频转写", "create slides"), null);
+        });
+        var result = mvc.perform(session("{\"task\":\"test\",\"mode\":\"auto\"}")
+                        .header("X-Discovery-Progress", "true").with(csrf()))
+                .andExpect(status().isOk()).andExpect(content().contentTypeCompatibleWith("application/x-ndjson"))
+                .andExpect(header().string("X-Accel-Buffering", "no")).andReturn();
+        var lines = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8).lines().toList();
+        assertThat(lines).hasSize(3);
+        assertThat(lines.getFirst()).contains("\"stage\":\"PLANNING\"");
+        assertThat(lines.get(1)).contains("RETRIEVING", "音频转写");
+        assertThat(lines.getLast()).contains("\"code\":0", "\"items\":[]");
+        verify(search).discover(any(), eq("reader"), any(), any(), any());
+    }
+
+    @Test
+    void failsClosedBeforeStreamingAndReportsModelFailureAfterFirstLine() throws Exception {
+        String json = "{\"task\":\"a\",\"mode\":\"auto\"}";
+        mvc.perform(request(json).header("X-Discovery-Progress", "true")).andExpect(status().isUnauthorized());
+        mvc.perform(session(json).header("X-Discovery-Progress", "true").with(csrf().useInvalidToken()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(search);
+        when(search.discover(any(), eq("reader"), any(), any(), any())).thenAnswer(call -> {
+            Consumer<Progress> callback = call.getArgument(4);
+            callback.accept(new Progress(Stage.PLANNING, List.of()));
+            throw new DiscoveryUnavailableException();
+        });
+        var result = mvc.perform(session(json).header("X-Discovery-Progress", "true").with(csrf()))
+                .andExpect(status().isOk()).andReturn();
+        var lines = result.getResponse().getContentAsString().lines().toList();
+        assertThat(lines).hasSize(2);
+        assertThat(lines.getLast()).contains("\"code\":503").doesNotContain("Exception");
+    }
+
+    @Test
+    void ignoresStreamingHeaderForManualDirectAndSubsequentPages() throws Exception {
+        when(search.discover(any(), eq("reader"), any(), any())).thenReturn(new SkillDiscoveryResponse(List.of(), null));
+        for (String json : List.of("{\"task\":\"a\"}", "{\"task\":\"a\\nb\",\"mode\":\"manual\"}",
+                "{\"task\":\"a\",\"mode\":\"auto\",\"cursor\":\"more\"}")) {
+            mvc.perform(session(json).header("X-Discovery-Progress", "true").with(csrf()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isEmpty());
+        }
+        verify(search, never()).discover(any(), any(), any(), any(), any());
     }
 
     @Test

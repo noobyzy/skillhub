@@ -35,7 +35,7 @@ class DiscoveryTaskSelector {
     private static final int MAX_ACCEPTED_QUOTE_LENGTH = 200;
     private static final int MAX_RESPONSE_CHARS = 65536;
     private static final int MAX_COMPLETION_TOKENS = 4096;
-    private static final Duration TIMEOUT = Duration.ofSeconds(20);
+    static final int DEFAULT_TIMEOUT_SECONDS = 60;
     private static final String ENDPOINT_SUFFIX = "/chat/completions";
     private static final String INSTRUCTIONS = """
             Select published skills for the user's task. Compare the requested action, input and deliverable
@@ -83,7 +83,7 @@ class DiscoveryTaskSelector {
         this.mapper = mapper;
         this.modelName = model;
         this.disableThinking = disableThinking;
-        var client = DiscoveryOpenAi.client(baseUrl, secret, TIMEOUT);
+        var client = DiscoveryOpenAi.client(baseUrl, secret, Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS));
         this.chatModel = OpenAiChatModel.builder()
                 .openAiClient(client)
                 .openAiClientAsync(client.async())

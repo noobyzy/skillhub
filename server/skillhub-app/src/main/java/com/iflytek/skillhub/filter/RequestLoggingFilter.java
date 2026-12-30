@@ -38,20 +38,22 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
             return;
         }
 
-        ContentCachingResponseWrapper cachedResponse = new ContentCachingResponseWrapper(response);
+        // Buffering would hold the progress lines until the search has already finished.
+        boolean streaming = "/api/v1/skills/discover".equals(uri) && "true".equals(request.getHeader("X-Discovery-Progress"));
+        var cachedResponse = streaming ? null : new ContentCachingResponseWrapper(response);
 
         long startTime = System.currentTimeMillis();
 
         try {
-            filterChain.doFilter(request, cachedResponse);
+            filterChain.doFilter(request, streaming ? response : cachedResponse);
         } finally {
             long duration = System.currentTimeMillis() - startTime;
-            logRequest(request, cachedResponse, duration);
-            cachedResponse.copyBodyToResponse();
+            logRequest(request, response, duration);
+            if (cachedResponse != null) cachedResponse.copyBodyToResponse();
         }
     }
 
-    private void logRequest(HttpServletRequest request, ContentCachingResponseWrapper response, long duration) {
+    private void logRequest(HttpServletRequest request, HttpServletResponse response, long duration) {
         String requestUri = RouteSecurityPolicyRegistry.diagnosticRequestTarget(request);
         StringBuilder sb = new StringBuilder();
         sb.append(request.getMethod()).append(" ").append(requestUri);

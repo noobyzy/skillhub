@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { discoverSkills } from '@/api/client'
+import type { DiscoveryProgress } from '@/api/discovery-progress'
+import { TaskProgress } from './task-progress'
 import type { SkillSource } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { toRouterPath } from '@/shared/lib/base-path'
@@ -24,10 +27,16 @@ interface Props {
 export function TaskDiscovery({ method = 'direct', task, run, viewer, signedIn, locale, namespace, source, onDismiss }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [progress, setProgress] = useState<DiscoveryProgress>()
   const queryKey = ['skills', 'task-discovery', viewer, locale, source, namespace, method, task, run]
   const discovery = useInfiniteQuery({
     queryKey,
-    queryFn: ({ pageParam, signal }) => discoverSkills({ task, ...(method === 'direct' ? {} : { mode: method }), source, namespace: namespace || undefined, locale, limit: method === 'direct' ? 8 : 20, topK: 100, ...(pageParam && { cursor: pageParam }) }, signal),
+    queryFn: ({ pageParam, signal }) => discoverSkills({
+      task, ...(method === 'direct' ? {} : { mode: method }), source, namespace: namespace || undefined, locale,
+      limit: method === 'direct' ? 8 : 20, topK: 100, ...(pageParam && { cursor: pageParam }),
+    }, signal, method === 'auto' && !pageParam ? event => {
+      if (!signal.aborted) setProgress(event)
+    } : undefined),
     initialPageParam: '',
     getNextPageParam: page => page.nextCursor,
     enabled: signedIn,
@@ -43,7 +52,11 @@ export function TaskDiscovery({ method = 'direct', task, run, viewer, signedIn, 
   const denied = status === 403
   const items = needsLogin || denied ? [] : discovery.data?.pages.flatMap(page => page.items) ?? []
   const showMore = !needsLogin && !invalidCursor && !denied && discovery.hasNextPage
-  const restart = () => void queryClient.resetQueries({ queryKey, exact: true })
+  const showProgress = discovery.isFetching && !discovery.isFetchingNextPage && method === 'auto'
+  const restart = () => {
+    setProgress(undefined)
+    void queryClient.resetQueries({ queryKey, exact: true })
+  }
 
   const steps = needsLogin || denied ? [] : discovery.data?.pages[0]?.steps ?? []
   const recommendation = discovery.data?.pages.at(-1)?.recommendation
@@ -58,12 +71,13 @@ export function TaskDiscovery({ method = 'direct', task, run, viewer, signedIn, 
         <X aria-hidden="true" className="size-4" />
       </Button>
     </div>
+    {!needsLogin && showProgress && <TaskProgress progress={progress} />}
     {needsLogin ? <Link className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4" to="/login" search={{ returnTo }}>
       {t('search.discovery.login')}<ArrowUpRight aria-hidden="true" className="size-4" />
     </Link> : <div className="mt-3" aria-busy={discovery.isFetching}>
       {discovery.isError && <p role="alert" className="text-sm text-muted-foreground">{t(denied ? 'search.discovery.denied'
         : invalidCursor ? 'search.discovery.restart' : discovery.isFetchNextPageError ? 'search.market.appendFailed' : 'search.discovery.failed')}</p>}
-      {discovery.isFetching && <p role="status" className="text-sm text-muted-foreground">{t(discovery.isFetchingNextPage ? 'search.market.loadingMore' : method === 'auto' ? 'search.discovery.planning' : 'search.discovery.loading')}</p>}
+      {discovery.isFetching && !showProgress && <p role="status" className="text-sm text-muted-foreground">{t(discovery.isFetchingNextPage ? 'search.market.loadingMore' : 'search.discovery.loading')}</p>}
       {discovery.isSuccess && !discovery.isFetching && steps.length === 0 && items.length === 0 &&
         <p role="status" className="text-sm text-muted-foreground">{t(showMore ? 'search.discovery.emptyPage' : 'search.noResults')}</p>}
       {steps.length > 0

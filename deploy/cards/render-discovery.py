@@ -72,7 +72,7 @@ server {{
     proxy_buffering off;
     proxy_ignore_headers X-Accel-Redirect;
     location = /v1/embeddings {{ proxy_pass {gateway.scheme}://{gateway.netloc}/v1/embeddings; }}
-    location = /v1/chat/completions {{ proxy_pass {gateway.scheme}://{gateway.netloc}/v1/chat/completions; }}
+    location = /v1/chat/completions {{ proxy_read_timeout 125s; proxy_pass {gateway.scheme}://{gateway.netloc}/v1/chat/completions; }}
     {rerank_route}location / {{ return 404; }}
 }}
 """

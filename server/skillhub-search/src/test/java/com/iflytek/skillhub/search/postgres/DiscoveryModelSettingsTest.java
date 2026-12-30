@@ -26,6 +26,20 @@ class DiscoveryModelSettingsTest {
     }
 
     @Test
+    void restoresOneMinuteLlmDefaultWithoutOverwritingSavedTimeoutOrChangingEmbeddings() throws Exception {
+        var models = load();
+        assertThat(models.view(llm).timeoutSeconds()).isEqualTo(60);
+        assertThat(models.view(embedding).timeoutSeconds()).isEqualTo(30);
+        var saved = models.update(llm, "https://provider.example/v1", "chat", "fake", 2, 13,
+                "default", false, () -> {});
+        var reloaded = load();
+        assertThat(reloaded.view(llm).timeoutSeconds()).isEqualTo(13);
+        var reset = reloaded.update(llm, null, null, null, 0, 0, saved.revision(), true, () -> {});
+        assertThat(reset.timeoutSeconds()).isEqualTo(60);
+        assertThat(reloaded.view(embedding).timeoutSeconds()).isEqualTo(30);
+    }
+
+    @Test
     void encryptedOverridesSurviveRestartAndRetainASeparateIndexSpace() throws Exception {
         var models = load();
         String secret = "fake-for-integration-test";

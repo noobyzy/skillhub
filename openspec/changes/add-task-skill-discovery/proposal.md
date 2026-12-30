@@ -28,3 +28,7 @@ A single long query can bury a required action. Let the reader choose direct sea
 ## Reuse across workflow steps
 
 Show a pinned skill once, retain evidence for every supported action and give readers both a best-fit assignment and a smallest set of skills to install. Derive both from the same selection call.
+
+## Visible progress for long searches
+
+Give readers the generated subtasks as soon as planning completes. Increase the default per-call LLM timeout to 60 seconds and preserve explicit administrator settings.

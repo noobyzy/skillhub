@@ -4,10 +4,13 @@ import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.dto.SkillDiscoveryRequest;
 import com.iflytek.skillhub.dto.SkillDiscoveryResponse;
 import com.iflytek.skillhub.search.SkillDiscoveryQueryService;
+import com.iflytek.skillhub.search.SkillDiscoveryQueryService.Progress;
+import com.iflytek.skillhub.search.SkillDiscoveryQueryService.Stage;
 import com.iflytek.skillhub.search.SkillSearchSource;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
@@ -26,13 +29,19 @@ public class SkillDiscoveryAppService {
 
     public SkillDiscoveryResponse discover(SkillDiscoveryRequest request, String userId, Map<Long, NamespaceRole> roles,
                                           Locale requestLocale) {
+        return discover(request, userId, roles, requestLocale, ignored -> {});
+    }
+
+    public SkillDiscoveryResponse discover(SkillDiscoveryRequest request, String userId, Map<Long, NamespaceRole> roles,
+                                          Locale requestLocale, Consumer<Progress> progress) {
         var source = SkillSearchSource.valueOf(request.source().toUpperCase(Locale.ROOT));
         var query = search.discoveryQuery(request.task(), request.namespace(), request.limit(), userId, roles, source);
         boolean direct = "direct".equals(request.mode());
         var prefix = direct ? null : history.resume(request.cursor(), request.mode());
         var page = direct
                 ? discovery.discover(query, request.topK(), request.cursor())
-                : discovery.discoverPlan(query, request.topK(), prefix.cursor(), "auto".equals(request.mode()));
+                : discovery.discoverPlan(query, request.topK(), prefix.cursor(), "auto".equals(request.mode()), progress);
+        if (!direct) progress.accept(new Progress(Stage.ASSEMBLING, page.steps()));
         Locale locale = request.locale() == null ? requestLocale : Locale.forLanguageTag(request.locale());
         var items = new ArrayList<SkillDiscoveryResponse.Item>(page.hits().size());
         for (var hit : page.hits()) {

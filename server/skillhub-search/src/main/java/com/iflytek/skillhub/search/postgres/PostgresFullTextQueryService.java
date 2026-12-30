@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
@@ -397,20 +398,20 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
 
     @Override
     public Page discover(SearchQuery query, int topK, String cursor) {
-        return runDiscovery(query, topK, cursor, null);
+        return runDiscovery(query, topK, cursor, null, ignored -> {});
     }
 
     @Override
-    public Page discoverPlan(SearchQuery query, int topK, String cursor, boolean auto) {
-        return runDiscovery(query, topK, cursor, auto);
+    public Page discoverPlan(SearchQuery query, int topK, String cursor, boolean auto, Consumer<Progress> progress) {
+        return runDiscovery(query, topK, cursor, auto, progress);
     }
 
-    private Page runDiscovery(SearchQuery query, int topK, String cursor, Boolean auto) {
-        return settings == null ? retrieve(query, topK, cursor, auto)
-                : settings.withModels(() -> retrieve(query, topK, cursor, auto));
+    private Page runDiscovery(SearchQuery query, int topK, String cursor, Boolean auto, Consumer<Progress> progress) {
+        return settings == null ? retrieve(query, topK, cursor, auto, progress)
+                : settings.withModels(() -> retrieve(query, topK, cursor, auto, progress));
     }
 
-    private Page retrieve(SearchQuery query, int topK, String cursor, Boolean auto) {
+    private Page retrieve(SearchQuery query, int topK, String cursor, Boolean auto, Consumer<Progress> progress) {
         if (cursor != null && !DISCOVERY_CURSOR.matcher(cursor).matches()) {
             throw new DomainBadRequestException("error.discovery.cursor.invalid");
         }
@@ -424,9 +425,11 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         String eligible = from.toString();
         if (auto != null) {
             if (taskSelector == null || vectorIndex == null || !vectorIndex.ready()) throw new DiscoveryUnavailableException();
+            if (auto) progress.accept(new Progress(Stage.PLANNING, List.of()));
             var plan = auto ? taskSelector.plan(query.keyword(), query.visibilityScope().userId())
                     : DiscoveryTaskPlan.manual(query.keyword());
-            return plannedCandidates(query, eligible, topK, cursor, plan);
+            progress.accept(new Progress(Stage.RETRIEVING, plan.steps()));
+            return plannedCandidates(query, eligible, topK, cursor, plan, progress);
         }
         // Slugs never contain spaces. Resolve possible exact lookups before starting inference.
         if (vectorIndex != null && taskSelector != null && task != null && !task.contains(" ")) {
@@ -513,7 +516,8 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         return ranked;
     }
 
-    private Page plannedCandidates(SearchQuery query, String eligible, int topK, String cursor, DiscoveryTaskPlan plan) {
+    private Page plannedCandidates(SearchQuery query, String eligible, int topK, String cursor,
+                                   DiscoveryTaskPlan plan, Consumer<Progress> progress) {
         var inputs = plan.inputs();
         var vectors = vectorIndex.stepVectors(inputs, query.visibilityScope().userId());
         var channels = new ArrayList<List<Object[]>>();
@@ -531,7 +535,9 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             }
             channels.add(ranked);
         }
-        return discoveryPage(query, eligible, DiscoveryTaskPlan.balance(channels, topK), types, topK, cursor, false, plan);
+        var candidates = DiscoveryTaskPlan.balance(channels, topK);
+        if (!candidates.isEmpty()) progress.accept(new Progress(Stage.SELECTING, plan.steps()));
+        return discoveryPage(query, eligible, candidates, types, topK, cursor, false, plan);
     }
 
     private Map<Object, DiscoveryTaskPlan.Match> recommendCandidates(SearchQuery query, String eligible,

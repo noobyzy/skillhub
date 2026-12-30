@@ -20,6 +20,7 @@ class DiscoverySettingsTest(unittest.TestCase):
         self.assertIn('$http_authorization != "Bearer local-test"', proxy)
         self.assertIn('Authorization "Bearer remote-test"', proxy)
         self.assertIn('proxy_ssl_verify on;', proxy)
+        self.assertIn('location = /v1/chat/completions { proxy_read_timeout 125s;', proxy)
         self.assertEqual(proxy.count("proxy_pass https://model.example:8443/v1/"), 2)
         self.assertNotIn("/v1/v1/", proxy)
 

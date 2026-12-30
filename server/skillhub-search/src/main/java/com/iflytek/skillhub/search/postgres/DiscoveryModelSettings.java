@@ -105,7 +105,7 @@ public final class DiscoveryModelSettings {
     private Profile initial(Environment env, Kind kind) {
         String prefix = "skillhub.discovery." + (kind == Kind.embedding ? "embedding" : "selector") + ".";
         return new Profile(normalize(env.getProperty(prefix + "provider-url", env.getRequiredProperty(prefix + "endpoint")), kind),
-                env.getRequiredProperty(prefix + "model"), 4, kind == Kind.embedding ? 30 : 20,
+                env.getRequiredProperty(prefix + "model"), 4, kind == Kind.embedding ? 30 : DiscoveryTaskSelector.DEFAULT_TIMEOUT_SECONDS,
                 env.getProperty(prefix + "provider-key", env.getProperty(prefix + "secret", "")), "default");
     }
 

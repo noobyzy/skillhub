@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.search;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Retrieves only currently installable, version-pinned marketplace entries. */
 public interface SkillDiscoveryQueryService {
@@ -22,7 +23,10 @@ public interface SkillDiscoveryQueryService {
         public Page(List<Hit> hits, String nextCursor) { this(hits, nextCursor, List.of()); }
     }
 
-    default Page discoverPlan(SearchQuery query, int topK, String cursor, boolean auto) {
+    enum Stage { PLANNING, RETRIEVING, SELECTING, ASSEMBLING }
+    record Progress(Stage stage, List<String> steps) {}
+
+    default Page discoverPlan(SearchQuery query, int topK, String cursor, boolean auto, Consumer<Progress> progress) {
         throw new com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException("error.discovery.request.invalid");
     }
 

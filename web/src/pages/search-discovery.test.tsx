@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TaskDiscovery } from '@/features/search/task-discovery'
@@ -161,4 +161,35 @@ it('merges only identical versions across pages and retains older step evidence'
   expect(screen.getByText('Second step')).toBeTruthy()
   expect(screen.getByText(note.fitReason)).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /search.discovery.stepNumbers/ })).toHaveLength(1)
+})
+
+it('reports actual auto phases, discards the previous plan on retry and aborts on unmount', async () => {
+  const mock = vi.mocked(discoverSkills)
+  let reject!: (reason: unknown) => void
+  mock.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail }))
+    .mockImplementationOnce(() => new Promise(() => undefined))
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <TaskDiscovery method="auto" task={task} run={3} viewer="reader" signedIn source="all"
+      namespace="" locale="zh" onDismiss={vi.fn()} />
+  </QueryClientProvider>)
+  await waitFor(() => expect(mock).toHaveBeenCalledOnce())
+  const report = mock.mock.calls[0][2]!
+  expect(screen.getByRole('status').textContent).toBe('search.discovery.loading')
+  act(() => report({ stage: 'PLANNING', steps: [] }))
+  expect(screen.getByText('search.discovery.planning').getAttribute('aria-current')).toBe('step')
+  act(() => report({ stage: 'RETRIEVING', steps: ['转写音频', '按客户整理'] }))
+  expect(screen.getByText('转写音频')).toBeTruthy()
+  act(() => report({ stage: 'SELECTING', steps: ['转写音频', '按客户整理'] }))
+  expect(screen.getByText('search.discovery.selecting').getAttribute('aria-current')).toBe('step')
+  expect(mock).toHaveBeenCalledOnce()
+  reject(new ApiError('Unavailable', 503))
+  await screen.findByRole('alert')
+  expect(screen.queryByText('转写音频')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'search.source.retry' }))
+  await waitFor(() => expect(mock).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('status').textContent).toBe('search.discovery.loading')
+  expect(screen.queryByText('按客户整理')).toBeNull()
+  const signal = mock.mock.calls[1][1]!
+  view.unmount()
+  expect(signal.aborted).toBe(true)
 })

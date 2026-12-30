@@ -28607,7 +28607,10 @@ export interface operations {
     discover: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Set to true for the first auto page to stream NDJSON progress lines followed by one API envelope */
+                "X-Discovery-Progress"?: string;
+            };
             path?: never;
             cookie?: never;
         };

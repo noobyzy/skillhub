@@ -154,3 +154,16 @@ Release SHALL require at least eight Hit@5 successes among ten held-out tasks in
 - **WHEN** a reader loads another page including an empty page
 - **THEN** the registry SHALL assign over the complete verified prefix without extra planning, embedding or selection calls for assignment. The Web SHALL retain unmatched steps, update both summaries and keep previous versions reachable.
 - **AND** mismatched, expired or evicted planned cursors SHALL require a restart. Direct search keeps its existing contract.
+
+### Requirement: Automatic discovery progress and timeouts
+
+#### Scenario: Reading a running search
+- **WHEN** the marketplace submits the first automatic page
+- **THEN** it SHALL show the actual current backend phase and elapsed time, and show the generated subtasks before selection completes. Progress SHALL share the original request without additional model calls.
+- **AND** a successful response SHALL replace progress with the verified results. Interrupted or failed streams SHALL support retry. Dismissing the panel SHALL stop client-side consumption.
+
+#### Scenario: Existing clients and administrator settings
+- **WHEN** the client omits progress, requests another page or uses manual or direct search
+- **THEN** the registry SHALL retain the existing JSON contract.
+- **WHEN** there is no saved LLM override or the administrator resets to defaults
+- **THEN** each LLM call SHALL default to 60 seconds. Explicit timeouts SHALL survive restart and the embedding default SHALL remain 30 seconds.

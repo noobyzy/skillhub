@@ -67,3 +67,10 @@
 - [x] P1 Add per-step scores to the current selector and optimize assignments over loaded pages.
 - [x] P2 Show coverage, distinct and shared counts and the exact smallest installation set.
 - [x] Verify algorithm, cursor isolation, generated types, PostgreSQL, call counts, mobile and desktop navigation.
+
+## Automatic discovery progress and timeouts
+
+- [x] Use a 60 second LLM default for standalone and administrator-managed clients. Preserve configured overrides.
+- [x] Stream backend phase boundaries over the existing authenticated request. Keep the JSON contract for other callers.
+- [x] Show elapsed time and decoded subtasks on the marketplace, with cancellation, recovery and localization.
+- [x] Exercise slow inference, call counts, error semantics, generated API types and desktop and mobile presentation.

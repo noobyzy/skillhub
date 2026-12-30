@@ -1,4 +1,5 @@
 import createClient from 'openapi-fetch'
+import { readDiscoveryProgress, type DiscoveryProgress } from './discovery-progress'
 import { BASE_PATH } from '@/shared/lib/base-path'
 import type { components, paths } from './generated/schema'
 import type {
@@ -187,7 +188,18 @@ export function getCsrfHeaders(headers?: HeadersInit): HeadersInit {
   return withCsrf(headers)
 }
 
-export async function discoverSkills(body: components['schemas']['SkillDiscoveryRequest'], signal?: AbortSignal) {
+export async function discoverSkills(body: components['schemas']['SkillDiscoveryRequest'], signal?: AbortSignal,
+  onProgress?: (progress: DiscoveryProgress) => void) {
+  if (onProgress && body.mode === 'auto' && !body.cursor) {
+    const headers = await ensureCsrfHeaders({ 'X-Discovery-Progress': 'true' })
+    const { response, error } = await client.POST('/api/v1/skills/discover', { body, signal, headers, parseAs: 'stream' })
+    if (response.ok && response.headers.get('content-type')?.includes('application/x-ndjson')) {
+      return readDiscoveryProgress(response, onProgress)
+    }
+    // A server without streaming support can still answer the same POST with JSON.
+    return unwrapOpenApiResponse<components['schemas']['SkillDiscoveryResponse']>(
+      response.ok ? await response.json() : undefined, error, response)
+  }
   const { data, error, response } = await client.POST('/api/v1/skills/discover', { body, signal, headers: await ensureCsrfHeaders() })
   return unwrapOpenApiResponse<components['schemas']['SkillDiscoveryResponse']>(data, error, response)
 }
