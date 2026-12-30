@@ -14696,6 +14696,14 @@ export interface components {
             ootb?: "yes" | "no";
             /** @enum {string} */
             os?: "universal" | "nonUniversal";
+            /**
+             * @description Only with os=nonUniversal. Require ALL selected systems. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.
+             * @example [
+             *       "win",
+             *       "linux"
+             *     ]
+             */
+            supportedOs?: ("win" | "linux" | "macos" | "Android" | "ios" | "HarmonyOS")[];
             domain?: ("高度通用" | "偏通用" | "均衡" | "偏专业" | "高度专业")[];
             orientation?: ("方法主导" | "偏方法" | "均衡" | "偏知识" | "知识主导")[];
             quality?: components["schemas"]["DiscoveryQualityFilter"];
@@ -14749,6 +14757,8 @@ export interface components {
             ootb: "yes" | "no" | null;
             /** @enum {string|null} */
             os: "universal" | "nonUniversal" | null;
+            /** @description Complete version list in canonical order, empty for missing or invalid data */
+            supportedOs: ("win" | "linux" | "macos" | "Android" | "ios" | "HarmonyOS")[];
             capabilities: string[];
             domain: string | null;
             orientation: string | null;
@@ -34586,7 +34596,16 @@ export interface operations {
                 /** @description Skill origin; omitted means all sources */
                 source?: "all" | "platform" | "github";
                 label?: string[];
-                /** @description URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover */
+                /**
+                 * @description URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover. supportedOs requires nonUniversal and matches all selected systems.
+                 * @example {
+                 *       "os": "nonUniversal",
+                 *       "supportedOs": [
+                 *         "win",
+                 *         "linux"
+                 *       ]
+                 *     }
+                 */
                 filters?: string;
                 /** @description Optional response expansions. Supported value: labels */
                 include?: string[];

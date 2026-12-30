@@ -98,8 +98,11 @@ public class DiscoveryDetails {
         if (specialties.isArray()) {
             for (var name : specialties) if (name.isTextual() && !name.textValue().isBlank()) names.add(name.textValue());
         }
+        var supported = supportedSystems(card.at("/platform/os"));
+        String coverage = supported.isEmpty() ? null
+                : supported.size() == SkillCardFilters.SYSTEMS.size() ? "universal" : "nonUniversal";
         return new Evaluation(known(card.at("/dependency/is_ootb"), List.of("yes", "no")),
-                coverage(card.at("/platform/os")), List.copyOf(names),
+                coverage, supported, List.copyOf(names),
                 known(methodology.at("/domain_specificity/score"), SkillCardFilters.DOMAINS),
                 known(methodology.at("/procedural_orientation/score"), SkillCardFilters.ORIENTATIONS),
                 new Quality(grade(quality, "safety"), grade(quality, "completeness"), grade(quality, "actionability"),
@@ -114,13 +117,13 @@ public class DiscoveryDetails {
         return node.isTextual() && values.contains(node.textValue()) ? node.textValue() : null;
     }
 
-    private static String coverage(JsonNode systems) {
-        if (!systems.isArray() || systems.isEmpty()) return null;
+    private static List<String> supportedSystems(JsonNode systems) {
+        if (!systems.isArray() || systems.isEmpty()) return List.of();
         var unique = new LinkedHashSet<String>();
         for (var system : systems) {
-            if (known(system, SkillCardFilters.SYSTEMS) == null) return null;
+            if (known(system, SkillCardFilters.SYSTEMS) == null) return List.of();
             unique.add(system.textValue());
         }
-        return unique.containsAll(SkillCardFilters.SYSTEMS) ? "universal" : "nonUniversal";
+        return SkillCardFilters.SYSTEMS.stream().filter(unique::contains).toList();
     }
 }

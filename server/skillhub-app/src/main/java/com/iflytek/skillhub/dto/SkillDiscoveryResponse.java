@@ -1,6 +1,7 @@
 package com.iflytek.skillhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -22,10 +23,12 @@ public record SkillDiscoveryResponse(List<Item> items,
                            @Schema(nullable = true, description = "Existing OBS package, separate storage authorization required") String obsUri) {}
 
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    @Schema(name = "DiscoveryEvaluation", requiredProperties = {"ootb", "os", "capabilities", "domain", "orientation", "quality"})
+    @Schema(name = "DiscoveryEvaluation", requiredProperties = {"ootb", "os", "supportedOs", "capabilities", "domain", "orientation", "quality"})
     public record Evaluation(@Schema(nullable = true, allowableValues = {"yes", "no"}) String ootb,
                              @Schema(nullable = true, allowableValues = {"universal", "nonUniversal"}) String os,
-                             List<String> capabilities, @Schema(nullable = true) String domain,
+                             @ArraySchema(arraySchema = @Schema(description = "Complete version list in canonical order, empty for missing or invalid data"),
+                                     schema = @Schema(allowableValues = {"win", "linux", "macos", "Android", "ios", "HarmonyOS"}))
+                             List<String> supportedOs, List<String> capabilities, @Schema(nullable = true) String domain,
                              @Schema(nullable = true) String orientation, Quality quality) {}
 
     @JsonInclude(JsonInclude.Include.ALWAYS)

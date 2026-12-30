@@ -184,3 +184,15 @@ The service SHALL apply caller constraints before recall and return a fixed vers
 #### Scenario: Storage policy
 - **WHEN** a package is temporary or storage location disclosure is disabled
 - **THEN** the version download API remains available with null obsUri
+
+#### Scenario: Systems required on a non-universal version
+- **WHEN** market or any task mode supplies `filters.os = nonUniversal` and `filters.supportedOs`
+- **THEN** before every recall cutoff and at the final version check the service SHALL require every selected system and exclude universal versions, without changing category and capability union semantics
+- **AND** the optional array SHALL accept one to five distinct values from `win`, `linux`, `macos`, `Android`, `ios`, `HarmonyOS`, canonicalizing duplicates and order for continuations
+- **AND** missing or incompatible parent selection, null, wrong type, empty, unknown or all six SHALL return HTTP 400 with the field path and reason
+- **AND** omitting the array SHALL preserve the existing coverage filter
+
+#### Scenario: Complete system declaration
+- **WHEN** the service returns a task result with or without system constraints
+- **THEN** `evaluation.supportedOs` SHALL contain the pinned version's entire normalized declaration, including systems not requested
+- **AND** an invalid or missing declaration SHALL return an empty list and null coverage and fail explicit coverage filters

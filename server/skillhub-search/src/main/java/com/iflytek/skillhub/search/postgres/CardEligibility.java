@@ -40,6 +40,10 @@ final class CardEligibility {
                     .append(SYSTEMS).append(", ").append(REQUIRED).append(") AND ");
             if ("nonUniversal".equals(filters.os())) sql.append("NOT ");
             sql.append("jsonb_exists_all(").append(SYSTEMS).append(", ").append(REQUIRED).append(") ");
+            if (!filters.supportedOs().isEmpty()) {
+                sql.append("AND jsonb_exists_all(").append(SYSTEMS)
+                        .append(", string_to_array(:cardSupportedOs, ',')) ");
+            }
         }
         if (!filters.domain().isEmpty()) sql.append("AND ").append(CARD)
                 .append(" #>> '{capability,methodology,domain_specificity,score}' IN :cardDomain ");
@@ -56,6 +60,10 @@ final class CardEligibility {
         if (query.labelSlugs() != null && !query.labelSlugs().isEmpty()) statement.setParameter("labelSlugs", query.labelSlugs());
         if (!filters.capabilities().isEmpty()) statement.setParameter("cardCapabilities", filters.capabilities());
         if (filters.ootb() != null) statement.setParameter("cardOotb", filters.ootb());
+        if (!filters.supportedOs().isEmpty()) {
+            // Closed enum of comma-free identifiers. Bind once for every recall path and version check.
+            statement.setParameter("cardSupportedOs", String.join(",", filters.supportedOs()));
+        }
         if (!filters.domain().isEmpty()) statement.setParameter("cardDomain", filters.domain());
         if (!filters.orientation().isEmpty()) statement.setParameter("cardOrientation", filters.orientation());
         filters.quality().forEach((name, grades) -> statement.setParameter("grade_" + name, grades));

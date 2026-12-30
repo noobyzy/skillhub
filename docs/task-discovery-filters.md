@@ -46,6 +46,7 @@ if ($result.data.nextCursor) {
 | `capabilities` | 专项名称数组，例如 `["数据分析","PPT"]` | 选专项不会自动包括整个大类 |
 | `ootb` | `yes`、`no` | 读取原始 `dependency.is_ootb`，人工“已配置”标记独立保留 |
 | `os` | `universal`、`nonUniversal` | 覆盖 win、linux、macos、Android、ios、HarmonyOS 全部六项为通用。仅覆盖一部分为非通用。缺失、空或无法判读的列表不匹配任一项 |
+| `supportedOs` | `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` | 仅限 `os=nonUniversal`。可选的非空数组，须同时支持全部所选系统 |
 | `domain` | 高度通用、偏通用、均衡、偏专业、高度专业的数组 | 同一轴内任意命中 |
 | `orientation` | 方法主导、偏方法、均衡、偏知识、知识主导的数组 | 与领域专属性同时满足 |
 | `quality` | `safety`、`completeness`、`actionability`、`maintainability`、`cost_awareness` | 每项独立选择，所有指定维度同时满足 |
@@ -63,7 +64,7 @@ if ($result.data.nextCursor) {
   "metadata": {"name":"report","description":"Build a report"},
   "labels": [{"slug":"knowledge-work","type":"RECOMMENDED","displayName":"知识工作"}],
   "evaluation": {
-    "ootb":"yes","os":"universal","capabilities":["数据分析"],
+    "ootb":"yes","os":"universal","supportedOs":["win","linux","macos","Android","ios","HarmonyOS"],"capabilities":["数据分析"],
     "domain":"偏专业","orientation":"偏方法",
     "quality":{"safety":"Good","completeness":"Average","actionability":"Good","maintainability":"Good","cost_awareness":null}
   },
@@ -86,3 +87,12 @@ if ($result.data.nextCursor) {
 在技能市场点击“高级筛选”，可组合大类、专项、环境、定位和质量条件。点“应用筛选”更新市场列表。任务模式下点击“查找技能”提交，避免修改条件时自动发送任务。已选条件可单独移除或全部清空。任务正文不会写入网址。收藏页沿用个人收藏范围。
 
 市场 `GET /api/web/skills` 接收相同对象的 JSON 字符串作为 `filters` 查询参数。用标准 URL 编码一次。仍支持原有的多个 `label` 参数，与新对象中的大类和专项取并集。分页、排序与命名空间参数沿用原接口。
+
+
+## 非通用技能的系统交集
+
+`{"os":"nonUniversal","supportedOs":["win","linux"]}` 匹配同时支持 Windows 和 Linux 的非通用技能。省略二级字段仍匹配全部非通用技能。系统条件与能力组、开箱即用、两条定位轴和各质量维度同时生效，能力组内部保留并集语义。
+
+系统标识严格区分大小写，按 `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` 的顺序规范化并去重。未选择非通用、非数组、空数组、无效标识或去重后全选六项均返回 HTTP 400，提示 `filters.supportedOs` 和原因。查询全部六项应使用 `{"os":"universal"}`。更改系统集合后旧游标失效。
+
+`evaluation.supportedOs` 始终返回命中版本的全部有效系统。缺失、空或无效标注返回 `[]` 且 `os` 为 `null`，不会匹配任何明确系统条件。

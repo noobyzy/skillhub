@@ -19,6 +19,11 @@ public record SkillSearchFilters(
         @ArraySchema(minItems = 1, schema = @Schema(description = "Exact capability dictionary name")) List<String> capabilities,
         @Schema(allowableValues = {"yes", "no"}) String ootb,
         @Schema(allowableValues = {"universal", "nonUniversal"}) String os,
+        @ArraySchema(minItems = 1, arraySchema = @Schema(
+                description = "Only with os=nonUniversal. Require ALL selected systems. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.",
+                example = "[\"win\",\"linux\"]"),
+                schema = @Schema(allowableValues = {"win", "linux", "macos", "Android", "ios", "HarmonyOS"}))
+        List<String> supportedOs,
         @ArraySchema(minItems = 1, schema = @Schema(allowableValues = {"高度通用", "偏通用", "均衡", "偏专业", "高度专业"}))
         List<String> domain,
         @ArraySchema(minItems = 1, schema = @Schema(allowableValues = {"方法主导", "偏方法", "均衡", "偏知识", "知识主导"}))
@@ -40,7 +45,7 @@ public record SkillSearchFilters(
     }
 
     public static final SkillSearchFilters EMPTY =
-            new SkillSearchFilters(List.of(), List.of(), null, null, List.of(), List.of(), null);
+            new SkillSearchFilters(List.of(), List.of(), null, null, List.of(), List.of(), List.of(), null);
 
     public SkillCardFilters cardFilters() {
         Map<String, List<String>> grades = new LinkedHashMap<>();
@@ -51,12 +56,12 @@ public record SkillSearchFilters(
                 if (rules[i] != null) grades.put(DIMENSIONS.get(i), rules[i].accepted());
             }
         }
-        return new SkillCardFilters(ootb, os, capabilities, domain, orientation, grades);
+        return new SkillCardFilters(ootb, os, supportedOs, capabilities, domain, orientation, grades);
     }
 
     public static SkillSearchFilters parse(JsonNode node) {
         if (node == null) return EMPTY;
-        checkKeys(node, "filters", List.of("labels", "capabilities", "ootb", "os", "domain", "orientation", "quality"));
+        checkKeys(node, "filters", List.of("labels", "capabilities", "ootb", "os", "supportedOs", "domain", "orientation", "quality"));
         JsonNode q = node.get("quality");
         Quality quality = null;
         if (q != null) {
@@ -64,13 +69,29 @@ public record SkillSearchFilters(
             quality = new Quality(rule(q, "safety"), rule(q, "completeness"), rule(q, "actionability"),
                     rule(q, "maintainability"), rule(q, "cost_awareness"));
         }
+        String os = choice(node.get("os"), "filters.os", List.of("universal", "nonUniversal"));
         return new SkillSearchFilters(
                 values(node.get("labels"), "filters.labels", null),
                 values(node.get("capabilities"), "filters.capabilities", null),
                 choice(node.get("ootb"), "filters.ootb", List.of("yes", "no")),
-                choice(node.get("os"), "filters.os", List.of("universal", "nonUniversal")),
+                os, supportedSystems(node.get("supportedOs"), os),
                 values(node.get("domain"), "filters.domain", DOMAINS),
                 values(node.get("orientation"), "filters.orientation", ORIENTATIONS), quality);
+    }
+
+    private static List<String> supportedSystems(JsonNode node, String os) {
+        if (node == null) return List.of();
+        if (!"nonUniversal".equals(os)) throw new DomainBadRequestException("error.discovery.systems.branch");
+        if (!node.isArray() || node.isEmpty()) throw new DomainBadRequestException("error.discovery.systems.array");
+        var selected = new java.util.HashSet<String>();
+        for (var value : node) {
+            if (!value.isTextual() || !SYSTEMS.contains(value.textValue())) {
+                throw new DomainBadRequestException("error.discovery.systems.unknown");
+            }
+            selected.add(value.textValue());
+        }
+        if (selected.size() == SYSTEMS.size()) throw new DomainBadRequestException("error.discovery.systems.all");
+        return SYSTEMS.stream().filter(selected::contains).toList();
     }
 
     private static Rule rule(JsonNode quality, String name) {

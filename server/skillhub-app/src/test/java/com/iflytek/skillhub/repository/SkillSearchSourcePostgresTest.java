@@ -1,6 +1,8 @@
 package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceMember;
+import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.skill.Skill;
 import com.iflytek.skillhub.domain.skill.SkillVersion;
 import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
@@ -133,7 +135,7 @@ class SkillSearchSourcePostgresTest {
         em.createNativeQuery("INSERT INTO label_definition(slug,type) VALUES ('filter-test','RECOMMENDED')").executeUpdate();
         em.createNativeQuery("INSERT INTO skill_label(skill_id,label_id) SELECT :id,id FROM label_definition WHERE slug='filter-test'")
                 .setParameter("id", platform.getId()).executeUpdate();
-        var filters = new SkillCardFilters("yes", "nonUniversal", List.of("数据分析"), List.of("偏通用"),
+        var filters = new SkillCardFilters("yes", "nonUniversal", List.of("linux"), List.of("数据分析"), List.of("偏通用"),
                 List.of("偏方法"), java.util.Map.of("safety", List.of("Average", "Good")));
         var reader = new SearchVisibilityScope("source-owner", Set.of(), Set.of(), false);
         var mixed = new SearchQuery("shared", team.getId(), reader, "newest", 0, 1,
@@ -154,6 +156,54 @@ class SkillSearchSourcePostgresTest {
         em.flush();
         assertThat(query.eligibleVersions(mixed, List.of(special.getId()))).isEmpty();
         assertThat(query.search(onlySpecial).total()).isZero();
+    }
+
+    @Test
+    void requireEverySelectedSystemOnAnEligibleNonUniversalVersion() {
+        String metadata = "{\"skillCard\":{\"platform\":{\"os\":%s}}}";
+        publish(platform, metadata.formatted("[\"win\"]"));
+        publish(github, metadata.formatted("[\"linux\"]"));
+        var both = fixture("both", false, SkillVisibility.PUBLIC, false);
+        var pair = publish(both, metadata.formatted("[\"linux\",\"win\",\"macos\"]"));
+        publish(fixture("every", false, SkillVisibility.PUBLIC, false),
+                metadata.formatted("[\"win\",\"linux\",\"macos\",\"Android\",\"ios\",\"HarmonyOS\"]"));
+        publish(fixture("missing", false, SkillVisibility.PUBLIC, false), "{}");
+        publish(fixture("broken", false, SkillVisibility.PUBLIC, false),
+                metadata.formatted("[\"linux\",\"win\",\"unknown\"]"));
+        var restricted = publish(internal, metadata.formatted("[\"linux\",\"win\"]"));
+        var filters = new SkillCardFilters(null, "nonUniversal", List.of("win", "linux"), List.of(), List.of(),
+                List.of(), java.util.Map.of());
+        var search = new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "relevance", 0, 1,
+                List.of(), true, SkillSearchSource.ALL, filters);
+        assertThat(query.search(search).skillIds()).containsExactly(both.getId());
+        assertThat(query.search(search).total()).isOne();
+        assertThat(query.discover(search, 1, null).hits()).extracting(h -> h.versionId()).containsExactly(pair.getId());
+        assertThat(query.eligibleVersions(search, List.of(pair.getId(), restricted.getId()))).containsExactly(pair.getId());
+        em.persist(new UserAccount("member", "Member", null, null));
+        var membership = new NamespaceMember(team.getId(), "member", NamespaceRole.MEMBER);
+        em.persist(membership);
+        em.flush();
+        var member = new SearchQuery("shared", team.getId(),
+                new SearchVisibilityScope("member", Set.of(team.getId()), Set.of(), false), "newest", 0, 1,
+                List.of(), true, SkillSearchSource.ALL, filters);
+        assertThat(query.search(member).total()).isEqualTo(2);
+        assertThat(query.eligibleVersions(member, List.of(restricted.getId()))).containsExactly(restricted.getId());
+        em.remove(membership);
+        em.flush();
+        assertThat(query.eligibleVersions(member, List.of(restricted.getId()))).isEmpty();
+        var replacement = new SkillVersion(both.getId(), "2.0.0", "source-owner");
+        replacement.setStatus(SkillVersionStatus.PUBLISHED);
+        replacement.setDownloadReady(true);
+        replacement.setParsedMetadataJson(metadata.formatted("[\"win\",\"linux\"]"));
+        em.persist(replacement);
+        em.flush();
+        both.setLatestVersionId(replacement.getId());
+        em.flush();
+        assertThat(query.eligibleVersions(search, List.of(pair.getId(), replacement.getId())))
+                .containsExactly(replacement.getId());
+        replacement.setStatus(SkillVersionStatus.YANKED);
+        em.flush();
+        assertThat(query.eligibleVersions(search, List.of(replacement.getId()))).isEmpty();
     }
 
     private SkillVersion publish(Skill skill, String metadata) {

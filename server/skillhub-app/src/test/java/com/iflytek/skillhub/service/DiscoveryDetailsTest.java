@@ -2,7 +2,13 @@ package com.iflytek.skillhub.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.iflytek.skillhub.dto.SkillDiscoveryRequest;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.dto.SkillSearchFilters;
+import com.iflytek.skillhub.search.SkillCardFilters;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class DiscoveryDetailsTest {
@@ -19,9 +25,12 @@ class DiscoveryDetailsTest {
         var evaluation = DiscoveryDetails.evaluation(doc.path("skillCard"));
         assertThat(evaluation.ootb()).isEqualTo("no");
         assertThat(evaluation.os()).isEqualTo("universal");
+        assertThat(evaluation.supportedOs()).containsExactlyElementsOf(SkillCardFilters.SYSTEMS);
         var missing = mapper.valueToTree(DiscoveryDetails.evaluation(mapper.readTree("""
                 {"platform":{"os":["mystery"]},"quality":{"safety":{"level":"Invalid"}}}
                 """)));
+        assertThat(missing.path("supportedOs").isArray()).isTrue();
+        assertThat(missing.path("supportedOs").size()).isZero();
         assertThat(missing.path("os").isNull()).isTrue();
         assertThat(missing.path("capabilities").isArray()).isTrue();
         assertThat(missing.path("quality").size()).isEqualTo(5);
@@ -41,5 +50,42 @@ class DiscoveryDetailsTest {
         assertThat(request.filters().labels()).isEqualTo(reordered.filters().labels());
         assertThat(request.filters().cardFilters()).isEqualTo(reordered.filters().cardFilters());
         assertThat(request.filters().cardFilters().quality().get("cost_awareness")).containsExactly("Average", "Good");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"supportedOs\":[\"win\"]}", "{\"os\":\"universal\",\"supportedOs\":[\"win\"]}",
+            "{\"os\":\"nonUniversal\",\"supportedOs\":null}", "{\"os\":\"nonUniversal\",\"supportedOs\":[]}",
+            "{\"os\":\"nonUniversal\",\"supportedOs\":\"win\"}", "{\"os\":\"nonUniversal\",\"supportedOs\":[\"Windows\"]}",
+            "{\"os\":\"nonUniversal\",\"supportedOs\":[\"android\"]}", "{\"os\":\"nonUniversal\",\"supportedOs\":[null]}",
+            "{\"os\":\"nonUniversal\",\"supportedOs\":[\"win\",\"linux\",\"ios\",\"HarmonyOS\",\"Android\",\"macos\",\"win\"]}"
+    })
+    void invalidSystemSelectionsAreRejected(String json) {
+        assertThatThrownBy(() -> SkillSearchFilters.parse(mapper.readTree(json)))
+                .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
+    void normalizedSelectionAndVersionProjection() throws Exception {
+        for (String legacy : java.util.List.of("{}", "{\"os\":\"nonUniversal\"}", "{\"os\":\"universal\"}")) {
+            assertThat(SkillSearchFilters.parse(mapper.readTree(legacy)).cardFilters().supportedOs()).isEmpty();
+        }
+        var both = SkillSearchFilters.parse(mapper.readTree("""
+                {"os":"nonUniversal","supportedOs":["linux","win","linux"]}
+                """));
+        var reordered = SkillSearchFilters.parse(mapper.readTree("""
+                {"os":"nonUniversal","supportedOs":["win","linux"]}
+                """));
+        assertThat(both.cardFilters().supportedOs()).containsExactly("win", "linux");
+        assertThat(both.cardFilters()).isEqualTo(reordered.cardFilters());
+        var one = SkillSearchFilters.parse(mapper.readTree("""
+                {"os":"nonUniversal","supportedOs":["win"]}
+                """));
+        assertThat(one.cardFilters()).isNotEqualTo(both.cardFilters());
+        var version = DiscoveryDetails.evaluation(mapper.readTree("""
+                {"platform":{"os":["linux","win","macos","win"]}}
+                """));
+        assertThat(version.os()).isEqualTo("nonUniversal");
+        assertThat(version.supportedOs()).containsExactly("win", "linux", "macos");
     }
 }
