@@ -2,7 +2,11 @@ import { expect, test } from 'bun:test'
 import { runCli } from '../helpers/run-cli'
 
 test('discover submits the original task and filters with the registry token and keeps response order', async () => {
-  const items = ['team', 'global'].map((namespace, index) => ({ namespace, slug: 'notes', latestVersion: `${index + 1}.0.0`, rank: index + 1, summary: '摘要', fitReason: '匹配', displayName: 'Notes', source: 'platform', matchType: 'exact' }))
+  const items = ['team', 'global'].map((namespace, index) => ({ namespace, slug: 'notes', latestVersion: `${index + 1}.0.0`, rank: index + 1, summary: '摘要', fitReason: '匹配', displayName: 'Notes', source: 'platform', matchType: 'exact',
+    metadata: { name: 'notes', description: null }, labels: [],
+    evaluation: { ootb: 'yes', os: null, capabilities: [], domain: null, orientation: null,
+      quality: { safety: 'Good', completeness: null, actionability: null, maintainability: null, cost_awareness: null } },
+    download: { type: 'api', url: 'https://example.org/download', obsUri: null } }))
   const requests: unknown[] = []
   const server = Bun.serve({ port: 0, async fetch(req) {
     const url = new URL(req.url)

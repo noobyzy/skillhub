@@ -1,3 +1,4 @@
+import { DiscoveryEvaluation } from './discovery-evaluation'
 import { Link } from '@tanstack/react-router'
 import { ArrowUpRight, CornerDownRight, Layers } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -35,6 +36,7 @@ export function SkillDetails({ item, returnTo, fitReason, grouped }: {
     <div className="min-w-0 break-words text-sm">
       {item.summary && !fitReason.includes(item.summary) && <p className={grouped ? 'mb-1 line-clamp-2' : 'mb-0.5'}>{item.summary}</p>}
       <p className="text-muted-foreground">{fitReason}</p>
+      <DiscoveryEvaluation item={item} />
     </div>
   </div>
 }

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { discoverSkills } from '@/api/client'
 import type { DiscoveryProgress } from '@/api/discovery-progress'
 import { TaskProgress } from './task-progress'
+import type { SkillFilters } from './skill-filters'
 import type { SkillSource } from '@/api/types'
 import { Button } from '@/shared/ui/button'
 import { toRouterPath } from '@/shared/lib/base-path'
@@ -21,18 +22,19 @@ interface Props {
   locale: string
   namespace: string
   source: SkillSource
+  filters?: SkillFilters
   onDismiss: () => void
 }
 
-export function TaskDiscovery({ method = 'direct', task, run, viewer, signedIn, locale, namespace, source, onDismiss }: Props) {
+export function TaskDiscovery({ method = 'direct', task, run, viewer, signedIn, locale, namespace, source, filters, onDismiss }: Props) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [progress, setProgress] = useState<DiscoveryProgress>()
-  const queryKey = ['skills', 'task-discovery', viewer, locale, source, namespace, method, task, run]
+  const queryKey = ['skills', 'task-discovery', viewer, locale, source, namespace, filters, method, task, run]
   const discovery = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) => discoverSkills({
-      task, ...(method === 'direct' ? {} : { mode: method }), source, namespace: namespace || undefined, locale,
+      task, ...(filters && { filters }), ...(method === 'direct' ? {} : { mode: method }), source, namespace: namespace || undefined, locale,
       limit: method === 'direct' ? 8 : 20, topK: 100, ...(pageParam && { cursor: pageParam }),
     }, signal, method === 'auto' && !pageParam ? event => {
       if (!signal.aborted) setProgress(event)

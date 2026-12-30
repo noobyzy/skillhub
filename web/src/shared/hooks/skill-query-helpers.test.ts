@@ -44,3 +44,10 @@ describe('shouldEnableNamespaceMemberCandidates', () => {
     expect(shouldEnableNamespaceMemberCandidates('team-ai', 'admin', false)).toBe(false)
   })
 })
+
+it('serializes structured constraints as a single query value for every page', () => {
+  const filters = { labels: ['code'], capabilities: ['数据分析', 'PPT'], quality: { cost_awareness: { min: 'Good' as const } } }
+  const url = new URL(buildSkillSearchUrl({ filters, page: 3 }), 'https://example.test')
+  expect(url.searchParams.getAll('filters')).toEqual([JSON.stringify(filters)])
+  expect(url.searchParams.get('page')).toBe('3')
+})

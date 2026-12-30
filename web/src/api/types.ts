@@ -541,6 +541,7 @@ export interface SearchParams {
   q?: string
   namespace?: string
   label?: string
+  filters?: components['schemas']['SkillSearchFilters']
   sort?: string
   page?: number
   size?: number

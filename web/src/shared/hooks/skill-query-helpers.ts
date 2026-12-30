@@ -19,6 +19,10 @@ export function buildSkillSearchUrl(params: SearchParams) {
     queryParams.append('label', params.label)
   }
 
+  if (params.filters) {
+    queryParams.set('filters', JSON.stringify(params.filters))
+  }
+
   if (params.source) {
     queryParams.append('source', params.source)
   }

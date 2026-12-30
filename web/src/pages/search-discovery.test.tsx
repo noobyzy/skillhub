@@ -198,3 +198,17 @@ it('reports actual auto phases, discards the previous plan on retry and aborts o
   view.unmount()
   expect(signal.aborted).toBe(true)
 })
+
+it('keeps the same hard filters after an empty task page', async () => {
+  const filters = { labels: ['code'], capabilities: ['数据分析'], quality: { safety: { min: 'Good' as const } } }
+  vi.mocked(discoverSkills).mockResolvedValueOnce({ items: [], nextCursor: 'next' }).mockResolvedValueOnce({ items: [note] })
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TaskDiscovery task={task} run={1} viewer="reader" signedIn source="all" namespace="" locale="zh"
+      filters={filters} onDismiss={() => {}} />
+  </QueryClientProvider>)
+  fireEvent.click(await screen.findByRole('button', { name: 'search.market.loadMore' }))
+  await screen.findByText('team/notes@1.0.2')
+  expect(vi.mocked(discoverSkills).mock.calls.map(([body]) => [body.filters, body.cursor])).toEqual([
+    [filters, undefined], [filters, 'next'],
+  ])
+})

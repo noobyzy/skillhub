@@ -78,5 +78,5 @@
 ## Structured discovery filters
 
 - [x] Share eligibility and version details across modes and verify pagination and access.
-- [ ] Regenerate types and add marketplace controls in all locales.
+- [x] Regenerate types and add marketplace controls in all locales.
 - [ ] Verify PostgreSQL, client compatibility, isolated HTTPS and live deployment.

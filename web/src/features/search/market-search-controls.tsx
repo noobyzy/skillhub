@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { getPortalContainer } from '@/shared/lib/portal-container'
 import { cn } from '@/shared/lib/utils'
 import { MAX_NAMESPACE_SLUG_LENGTH } from '@/shared/lib/search-query'
+import { ActiveFilters, AdvancedFilters } from './advanced-filters'
+import { toggle, type SkillFilters } from './skill-filters'
 import { SearchBar } from './search-bar'
 
 interface MarketSearchControlsProps {
@@ -36,6 +38,8 @@ interface MarketSearchControlsProps {
   onSourceChange: (value: SkillSource) => void
   labels: LabelItem[]
   selectedLabel: string
+  filters?: SkillFilters
+  onFiltersChange?: (filters: SkillFilters) => void
   onLabelChange: (value: string) => void
   starredOnly: boolean
   onStarredToggle: () => void
@@ -58,8 +62,9 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
   const [desktopOpen, setDesktopOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [labelSearch, setLabelSearch] = useState('')
-  const [draftLabel, setDraftLabel] = useState(props.selectedLabel)
-  const selected = props.labels.find(label => label.slug === props.selectedLabel)
+  const selectedLabels = props.filters?.labels ?? (props.selectedLabel ? [props.selectedLabel] : [])
+  const [draftLabels, setDraftLabels] = useState(selectedLabels)
+  const selected = props.labels.find(label => selectedLabels.includes(label.slug))
   const searchTerm = labelSearch.trim().toLocaleLowerCase()
   const matchingLabels = props.labels.filter(label => `${label.displayName} ${label.slug}`.toLocaleLowerCase().includes(searchTerm))
   const desktopLabels = searchTerm ? matchingLabels : props.labels.slice(6)
@@ -90,12 +95,13 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
       <Input className={mobile ? undefined : 'h-8 text-sm'} aria-label={t('search.market.findLabel')} placeholder={t('search.market.findLabel')} value={labelSearch} onChange={event => setLabelSearch(event.target.value)} />
       <div className={cn('overflow-y-auto overscroll-contain', mobile ? 'max-h-72 space-y-1' : 'max-h-60 space-y-0.5')} role="group" aria-label={t('search.market.allLabels')}>
         {(mobile ? [{ slug: '', displayName: t('search.market.all') }, ...matchingLabels] : desktopLabels).map(label => {
-          const active = (mobile ? draftLabel : props.selectedLabel) === label.slug
+          const values = mobile ? draftLabels : selectedLabels
+          const active = label.slug ? values.includes(label.slug) : !values.length
           return (
             <button key={label.slug} type="button" aria-pressed={active}
               className={cn('flex w-full items-center justify-between gap-3 rounded-md text-left text-sm hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring', mobile ? 'min-h-9 px-3 py-2' : 'h-8 px-2 py-1', active && 'bg-accent text-accent-foreground')}
               onClick={() => {
-                if (mobile) setDraftLabel(label.slug)
+                if (mobile) setDraftLabels(label.slug ? toggle(draftLabels, label.slug) : [])
                 else { props.onLabelChange(label.slug); setDesktopOpen(false) }
               }}>
               <span className={cn('min-w-0', mobile ? 'break-words' : 'truncate')} title={label.displayName}>{label.displayName}</span>
@@ -199,6 +205,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
               </div>
             </>
           ) : <span className="flex min-h-16 items-center text-sm text-muted-foreground sm:min-h-10">{t('search.market.favoriteScope')}</span>}
+          {!props.starredOnly && props.onFiltersChange && <AdvancedFilters labels={props.labels} value={props.filters ?? {}} onChange={props.onFiltersChange} />}
           {favoritesToggle(false)}
         </div>
 
@@ -208,11 +215,11 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
             {favoritesToggle(true)}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Button size="sm" variant={!props.selectedLabel ? 'soft' : 'outline'} aria-pressed={!props.selectedLabel} disabled={props.starredOnly} onClick={() => props.onLabelChange('')}>{t('search.market.all')}</Button>
+            <Button size="sm" variant={!selectedLabels.length ? 'soft' : 'outline'} aria-pressed={!selectedLabels.length} disabled={props.starredOnly} onClick={() => props.onLabelChange('')}>{t('search.market.all')}</Button>
             {!props.starredOnly && props.labels.slice(0, 6).map((label, index) => (
-              <Button key={label.slug} size="sm" variant={props.selectedLabel === label.slug ? 'soft' : 'outline'}
+              <Button key={label.slug} size="sm" variant={selectedLabels.includes(label.slug) ? 'soft' : 'outline'}
                 className={cn('max-w-40', index > 0 && 'hidden sm:inline-flex')}
-                data-analytics-id="search.label.filter" aria-pressed={props.selectedLabel === label.slug}
+                data-analytics-id="search.label.filter" aria-pressed={selectedLabels.includes(label.slug)}
                 title={label.displayName} onClick={() => props.onLabelChange(label.slug)}>
                 <span className="truncate">{label.displayName}</span>
               </Button>
@@ -233,7 +240,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
                   </Popover.Content>
                 </Popover.Portal>
               </Popover.Root>}
-              <Dialog open={mobileOpen} onOpenChange={open => { setDraftLabel(props.selectedLabel); setLabelSearch(''); setMobileOpen(open) }}>
+              <Dialog open={mobileOpen} onOpenChange={open => { setDraftLabels(selectedLabels); setLabelSearch(''); setMobileOpen(open) }}>
                 <DialogTrigger asChild>
                   <Button size="sm" variant="outline" className="max-w-40 gap-1.5 sm:hidden">
                     <SlidersHorizontal aria-hidden="true" className="h-4 w-4 shrink-0" />
@@ -246,13 +253,17 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
                   {labelOptions(true)}
                   <div className="flex justify-end gap-2 border-t border-border pt-4">
                     <DialogClose asChild><Button variant="outline">{t('search.market.cancel')}</Button></DialogClose>
-                    <Button onClick={() => { if (draftLabel !== props.selectedLabel) props.onLabelChange(draftLabel); setMobileOpen(false) }}>{t('search.market.apply')}</Button>
+                    <Button onClick={() => { if (draftLabels.join() !== selectedLabels.join()) {
+                        props.onFiltersChange?.({ ...props.filters, labels: draftLabels })
+                      }
+                      setMobileOpen(false) }}>{t('search.market.apply')}</Button>
                   </div>
                 </DialogContent>
               </Dialog>
             </>}
           </div>
         </div>
+        {!props.starredOnly && props.filters && props.onFiltersChange && <ActiveFilters value={props.filters} labels={props.labels} onChange={props.onFiltersChange} />}
         {props.namespace && <Button size="sm" variant="soft" className="mt-3 max-w-full" data-analytics-id="search.namespace.clear" onClick={props.onNamespaceClear}><span className="truncate">{t('search.namespaceFilter', { namespace: props.namespace })}</span></Button>}
       </section>
       {props.children}

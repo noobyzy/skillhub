@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MarketSearchControls } from './market-search-controls'
 
+vi.mock("@/api/client", () => ({ fetchJson: vi.fn() }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 class ResizeObserverStub {
@@ -16,7 +17,7 @@ function setup(labelCount = 8) {
   const props = {
     query: '', onQueryChange: vi.fn(), onSearch: vi.fn(), source: 'platform' as const, onSourceChange: vi.fn(),
     labels: ['Office', 'Development', 'Learning', 'Writing', 'Research', 'Security', 'Design', 'Archive'].slice(0, labelCount).map(displayName => ({ slug: displayName.toLowerCase(), displayName, type: 'RECOMMENDED' })),
-    selectedLabel: 'office', onLabelChange: vi.fn(), starredOnly: false, onStarredToggle: vi.fn(),
+    selectedLabel: 'office', onFiltersChange: vi.fn(), onLabelChange: vi.fn(), starredOnly: false, onStarredToggle: vi.fn(),
     sort: 'newest', onSortChange: vi.fn(), namespace: '', onNamespaceClear: vi.fn(), resultCount: 26, isUpdating: false,
   }
   const view = render(<MarketSearchControls {...props} />)
@@ -126,11 +127,11 @@ describe('market search controls', () => {
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
     fireEvent.click(screen.getByRole('button', { name: 'search.market.cancel' }))
-    expect(props.onLabelChange).not.toHaveBeenCalled()
+    expect(props.onFiltersChange).not.toHaveBeenCalled()
     fireEvent.click(trigger)
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
     fireEvent.click(screen.getByRole('button', { name: 'search.market.apply' }))
-    expect(props.onLabelChange).toHaveBeenCalledWith('archive')
+    expect(props.onFiltersChange).toHaveBeenCalledWith({ labels: ['office', 'archive'] })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
@@ -138,6 +139,6 @@ describe('market search controls', () => {
     const props = setup()
     fireEvent.click(screen.getByRole('button', { name: 'search.market.allLabels' }))
     fireEvent.click(screen.getByRole('button', { name: 'search.market.apply' }))
-    expect(props.onLabelChange).not.toHaveBeenCalled()
+    expect(props.onFiltersChange).not.toHaveBeenCalled()
   })
 })

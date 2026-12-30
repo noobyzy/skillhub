@@ -1,3 +1,4 @@
+import { readFilterParams, type SkillFilters } from '@/features/search/skill-filters'
 import { lazy, Suspense, type ComponentType } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createRouter, createRoute, createRootRoute, defaultParseSearch, defaultStringifySearch, redirect } from '@tanstack/react-router'
@@ -363,10 +364,11 @@ const searchRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'search',
   component: SearchPage,
-  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; source?: 'all' | 'platform' | 'github'; sort: string; page: number; starredOnly: boolean } => {
+  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; filters?: SkillFilters; source?: 'all' | 'platform' | 'github'; sort: string; page: number; starredOnly: boolean } => {
     return {
       q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
       namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace.replace(/^@/, '') : undefined,
+      filters: readFilterParams(search.filters),
       label: typeof search.label === 'string' && search.label ? search.label : undefined,
       source: search.source === 'platform' || search.source === 'github' || search.source === 'all' ? search.source : undefined,
       sort: (search.sort as string) || 'newest',
