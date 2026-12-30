@@ -102,6 +102,17 @@ class SkillDiscoveryControllerTest {
         verifyNoInteractions(search);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"os\":\"linux\"}", "{\"ootb\":true}", "{\"other\":true}", "{\"domain\":[]}",
+            "{\"labels\":\"code\"}", "{\"quality\":{\"safety\":{\"min\":\"Good\",\"in\":[\"Poor\"]}}}"})
+    void invalidFilterIncludesPathBeforeProgressStarts(String filters) throws Exception {
+        mvc.perform(session("{\"task\":\"agenda\",\"mode\":\"auto\",\"filters\":" + filters + "}")
+                .header("X-Discovery-Progress", "true").with(csrf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("filters.")));
+        verifyNoInteractions(search);
+    }
+
     @Test
     void returnsContinuationEvenForAnEmptyPage() throws Exception {
         String previous = "20." + "a".repeat(64);

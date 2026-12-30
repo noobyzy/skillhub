@@ -2,6 +2,9 @@ package com.iflytek.skillhub.repository;
 
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.skill.Skill;
+import com.iflytek.skillhub.domain.skill.SkillVersion;
+import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
+import com.iflytek.skillhub.search.SkillCardFilters;
 import com.iflytek.skillhub.domain.skill.SkillVisibility;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.infra.jpa.SkillSearchDocumentEntity;
@@ -114,6 +117,55 @@ class SkillSearchSourcePostgresTest {
         em.flush();
         assertThat(search(SkillSearchSource.GITHUB, "newest", 0, member).total()).isEqualTo(1);
         assertThat(search(SkillSearchSource.PLATFORM, "newest", 0, member).total()).isEqualTo(2);
+    }
+
+    @Test
+    void hardFiltersApplyBeforeCountLimitExactAndVersionRecheck() {
+        String card = """
+                {"skillCard":{"dependency":{"is_ootb":"yes"},"platform":{"os":["linux","linux"]},
+                  "capability":{"special_capability":["数据分析"],"methodology":{
+                    "domain_specificity":{"score":"偏通用"},"procedural_orientation":{"score":"偏方法"}}},
+                  "quality":{"safety":{"level":"Average"}}}}
+                """;
+        publish(platform, card.replace("数据分析", "软件工程"));
+        var special = publish(github, card);
+        publish(internal, card);
+        em.createNativeQuery("INSERT INTO label_definition(slug,type) VALUES ('filter-test','RECOMMENDED')").executeUpdate();
+        em.createNativeQuery("INSERT INTO skill_label(skill_id,label_id) SELECT :id,id FROM label_definition WHERE slug='filter-test'")
+                .setParameter("id", platform.getId()).executeUpdate();
+        var filters = new SkillCardFilters("yes", "nonUniversal", List.of("数据分析"), List.of("偏通用"),
+                List.of("偏方法"), java.util.Map.of("safety", List.of("Average", "Good")));
+        var reader = new SearchVisibilityScope("source-owner", Set.of(), Set.of(), false);
+        var mixed = new SearchQuery("shared", team.getId(), reader, "newest", 0, 1,
+                List.of("filter-test"), true, SkillSearchSource.ALL, filters);
+        assertThat(query.search(mixed).total()).isEqualTo(2);
+        var first = query.discover(mixed, 10, null);
+        assertThat(first.hits()).hasSize(1);
+        assertThat(first.nextCursor()).isNotNull();
+        assertThat(query.discover(mixed, 10, first.nextCursor()).hits()).hasSize(1);
+        var onlySpecial = new SearchQuery("shared", team.getId(), reader, "newest", 0, 1,
+                List.of(), true, SkillSearchSource.ALL, filters);
+        assertThat(query.discover(onlySpecial, 1, null).hits()).extracting(h -> h.versionId()).containsExactly(special.getId());
+        var exact = new SearchQuery("platform", team.getId(), reader, "newest", 0, 1,
+                List.of(), true, SkillSearchSource.ALL, filters);
+        assertThat(query.discover(exact, 10, null).hits()).isEmpty();
+        assertThat(query.eligibleVersions(mixed, List.of(special.getId()))).containsExactly(special.getId());
+        special.setParsedMetadataJson("{}");
+        em.flush();
+        assertThat(query.eligibleVersions(mixed, List.of(special.getId()))).isEmpty();
+        assertThat(query.search(onlySpecial).total()).isZero();
+    }
+
+    private SkillVersion publish(Skill skill, String metadata) {
+        var version = new SkillVersion(skill.getId(), "1.0.0", "source-owner");
+        version.setStatus(SkillVersionStatus.PUBLISHED);
+        version.setDownloadReady(true);
+        version.setParsedMetadataJson(metadata);
+        em.persist(version);
+        em.flush();
+        skill.setLatestVersionId(version.getId());
+        em.flush();
+        return version;
     }
 
     private com.iflytek.skillhub.search.SearchResult search(

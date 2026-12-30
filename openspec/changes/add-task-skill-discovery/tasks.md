@@ -74,3 +74,9 @@
 - [x] Stream backend phase boundaries over the existing authenticated request. Keep the JSON contract for other callers.
 - [x] Show elapsed time and decoded subtasks on the marketplace, with cancellation, recovery and localization.
 - [x] Exercise slow inference, call counts, error semantics, generated API types and desktop and mobile presentation.
+
+## Structured discovery filters
+
+- [x] Share eligibility and version details across modes and verify pagination and access.
+- [ ] Regenerate types and add marketplace controls in all locales.
+- [ ] Verify PostgreSQL, client compatibility, isolated HTTPS and live deployment.

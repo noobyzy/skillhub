@@ -376,13 +376,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             sql.append("AND d.namespace_id = :namespaceId ");
         }
 
-        if (query.labelSlugs() != null && !query.labelSlugs().isEmpty()) {
-            sql.append("AND d.skill_id IN (");
-            sql.append("SELECT sl.skill_id FROM skill_label sl ");
-            sql.append("JOIN label_definition ld ON ld.id = sl.label_id ");
-            sql.append("WHERE LOWER(ld.slug) IN :labelSlugs");
-            sql.append(") ");
-        }
+        CardEligibility.append(sql, query);
     }
 
     private void bindEligibility(Query statement, SearchQuery query) {
@@ -391,9 +385,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             statement.setParameter("memberNamespaceIds", members.isEmpty() ? Set.of(-1L) : members);
         }
         if (query.namespaceId() != null) statement.setParameter("namespaceId", query.namespaceId());
-        if (query.labelSlugs() != null && !query.labelSlugs().isEmpty()) {
-            statement.setParameter("labelSlugs", query.labelSlugs());
-        }
+        CardEligibility.bind(statement, query);
     }
 
     @Override
@@ -411,18 +403,35 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                 : settings.withModels(() -> retrieve(query, topK, cursor, auto, progress));
     }
 
-    private Page retrieve(SearchQuery query, int topK, String cursor, Boolean auto, Consumer<Progress> progress) {
-        if (cursor != null && !DISCOVERY_CURSOR.matcher(cursor).matches()) {
-            throw new DomainBadRequestException("error.discovery.cursor.invalid");
-        }
-        String task = normalizeKeyword(query.keyword());
+    private String discoveryEligibility(SearchQuery query) {
         StringBuilder from = new StringBuilder();
         appendEligibility(from, query);
         from.append("AND n.id = s.namespace_id AND latest.skill_id = s.id ");
         // Check live membership too, including revocations since authentication.
         from.append("AND ((s.visibility = 'PUBLIC' AND n.status <> 'ARCHIVED') OR EXISTS "
                 + "(SELECT 1 FROM namespace_member m WHERE m.namespace_id = s.namespace_id AND m.user_id = :reader)) ");
-        String eligible = from.toString();
+        return from.toString();
+    }
+
+    @Override
+    public Set<Long> eligibleVersions(SearchQuery query, List<Long> versionIds) {
+        if (versionIds.isEmpty()) return Set.of();
+        var statement = entityManager.createNativeQuery("SELECT latest.id " + discoveryEligibility(query)
+                + "AND latest.id IN :versions");
+        bindEligibility(statement, query);
+        statement.setParameter("reader", query.visibilityScope().userId());
+        statement.setParameter("versions", versionIds);
+        @SuppressWarnings("unchecked")
+        List<Number> ids = statement.getResultList();
+        return ids.stream().map(Number::longValue).collect(java.util.stream.Collectors.toSet());
+    }
+
+    private Page retrieve(SearchQuery query, int topK, String cursor, Boolean auto, Consumer<Progress> progress) {
+        if (cursor != null && !DISCOVERY_CURSOR.matcher(cursor).matches()) {
+            throw new DomainBadRequestException("error.discovery.cursor.invalid");
+        }
+        String task = normalizeKeyword(query.keyword());
+        String eligible = discoveryEligibility(query);
         if (auto != null) {
             if (taskSelector == null || vectorIndex == null || !vectorIndex.ready()) throw new DiscoveryUnavailableException();
             if (auto) progress.accept(new Progress(Stage.PLANNING, List.of()));
@@ -607,7 +616,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                     (String) row[4], (String) row[5], Boolean.TRUE.equals(row[6]) ? "github" : "platform",
                     Boolean.TRUE.equals(candidate[1]) ? "exact" : matchTypes.getOrDefault(candidate[0], "lexical"),
                     recommend ? evidence.get(candidate[0]).evidence() : null,
-                    recommend ? evidence.get(candidate[0]).stepMatches() : List.of()));
+                    recommend ? evidence.get(candidate[0]).stepMatches() : List.of(), ((Number) row[0]).longValue()));
         }
         if (offset == candidates.size()) return new Page(hits, null, steps);
         if (fingerprint == null) {
@@ -621,6 +630,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         // Bind an offset to the same identity and order. The digest grants no access to a version.
         var input = new StringBuilder().append(query.visibilityScope().userId()).append('\0')
                 .append(query.source()).append('\0').append(query.namespaceId()).append('\0')
+                .append(query.labelSlugs()).append('\0').append(query.cardFilters()).append('\0')
                 .append(topK).append('\0').append(query.size()).append('\0')
                 .append(vectorIndex == null ? "lexical" : vectorIndex.generation()).append('\0')
                 .append(taskSelector != null ? "selector" : candidateFilter != null ? "pair" : "recall").append('\0')

@@ -167,3 +167,20 @@ Release SHALL require at least eight Hit@5 successes among ten held-out tasks in
 - **THEN** the registry SHALL retain the existing JSON contract.
 - **WHEN** there is no saved LLM override or the administrator resets to defaults
 - **THEN** each LLM call SHALL default to 60 seconds. Explicit timeouts SHALL survive restart and the embedding default SHALL remain 30 seconds.
+
+### Requirement: Optional hard filters and version details
+The service SHALL apply caller constraints before recall and return a fixed version-specific projection with labels, declared metadata, evaluation and download information.
+
+#### Scenario: Mixed capability criteria
+- **WHEN** a reader selects a category and a specialty in another category
+- **THEN** either match qualifies once, subject to all other constraints and access checks in each mode
+
+#### Scenario: Unknowns and continuations
+- **WHEN** a required signal is missing
+- **THEN** the version is excluded from that search and missing signals remain null or empty on unconstrained reads
+- **WHEN** a reader changes criteria between pages
+- **THEN** the continuation is rejected, except for equivalent set order or repetition
+
+#### Scenario: Storage policy
+- **WHEN** a package is temporary or storage location disclosure is disabled
+- **THEN** the version download API remains available with null obsUri

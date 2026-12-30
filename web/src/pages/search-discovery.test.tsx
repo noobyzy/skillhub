@@ -16,7 +16,12 @@ vi.mock('react-i18next', async importOriginal => ({
 afterEach(() => { cleanup(); vi.resetAllMocks() })
 
 const task = '把开会时说好的事列成待办'
-const note = { namespace: 'team', slug: 'notes', latestVersion: '1.0.2', displayName: 'Notes', summary: 'Meeting notes', source: 'platform', rank: 1, matchType: 'semantic', fitReason: 'Extracts notes' } as const
+const note = { namespace: 'team', slug: 'notes', latestVersion: '1.0.2', displayName: 'Notes', summary: 'Meeting notes', source: 'platform', rank: 1, matchType: 'semantic', fitReason: 'Extracts notes',
+  labels: [], metadata: { name: 'notes', description: 'Meeting notes' },
+  evaluation: { ootb: null, os: null, capabilities: [], domain: null, orientation: null,
+    quality: { safety: null, completeness: null, actionability: null, maintainability: null, cost_awareness: null } },
+  download: { type: 'api', url: null, obsUri: null },
+} satisfies import('@/api/generated/schema').components['schemas']['SkillDiscoveryItem']
 
 function renderResults(signedIn = true) {
   const onDismiss = vi.fn()

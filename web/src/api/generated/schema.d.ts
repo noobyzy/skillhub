@@ -14647,6 +14647,19 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
+        /** @description Exactly one of min (inclusive lower bound) or in (accepted grades) */
+        DiscoveryGradeRule: {
+            /** @enum {string} */
+            min?: "Poor" | "Average" | "Good";
+            in?: ("Poor" | "Average" | "Good")[];
+        };
+        DiscoveryQualityFilter: {
+            safety?: components["schemas"]["DiscoveryGradeRule"];
+            completeness?: components["schemas"]["DiscoveryGradeRule"];
+            actionability?: components["schemas"]["DiscoveryGradeRule"];
+            maintainability?: components["schemas"]["DiscoveryGradeRule"];
+            cost_awareness?: components["schemas"]["DiscoveryGradeRule"];
+        };
         SkillDiscoveryRequest: {
             task: string;
             /**
@@ -14673,6 +14686,44 @@ export interface components {
              * @enum {string}
              */
             mode?: "direct" | "auto" | "manual";
+            filters?: components["schemas"]["SkillSearchFilters"];
+        };
+        /** @description Match any category or specialty, AND all remaining dimensions. Omit unconstrained fields. */
+        SkillSearchFilters: {
+            labels?: string[];
+            capabilities?: string[];
+            /** @enum {string} */
+            ootb?: "yes" | "no";
+            /** @enum {string} */
+            os?: "universal" | "nonUniversal";
+            domain?: ("高度通用" | "偏通用" | "均衡" | "偏专业" | "高度专业")[];
+            orientation?: ("方法主导" | "偏方法" | "均衡" | "偏知识" | "知识主导")[];
+            quality?: components["schemas"]["DiscoveryQualityFilter"];
+        };
+        JsonNode: {
+            array?: boolean;
+            empty?: boolean;
+            null?: boolean;
+            float?: boolean;
+            number?: boolean;
+            /** @enum {string} */
+            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
+            int?: boolean;
+            long?: boolean;
+            short?: boolean;
+            double?: boolean;
+            bigDecimal?: boolean;
+            bigInteger?: boolean;
+            containerNode?: boolean;
+            valueNode?: boolean;
+            missingNode?: boolean;
+            object?: boolean;
+            pojo?: boolean;
+            integralNumber?: boolean;
+            floatingPointNumber?: boolean;
+            textual?: boolean;
+            boolean?: boolean;
+            binary?: boolean;
         };
         ApiResponseSkillDiscoveryResponse: {
             /** Format: int32 */
@@ -14684,6 +14735,35 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+        };
+        DiscoveryDownload: {
+            /** @enum {string} */
+            type: "api";
+            /** @description Pinned HTTPS download with SkillHub authentication */
+            url: string | null;
+            /** @description Existing OBS package, separate storage authorization required */
+            obsUri: string | null;
+        };
+        DiscoveryEvaluation: {
+            /** @enum {string|null} */
+            ootb: "yes" | "no" | null;
+            /** @enum {string|null} */
+            os: "universal" | "nonUniversal" | null;
+            capabilities: string[];
+            domain: string | null;
+            orientation: string | null;
+            quality: components["schemas"]["DiscoveryQuality"];
+        };
+        DiscoveryMetadata: {
+            name: string | null;
+            description: string | null;
+        };
+        DiscoveryQuality: {
+            safety: string | null;
+            completeness: string | null;
+            actionability: string | null;
+            maintainability: string | null;
+            cost_awareness: string | null;
         };
         SkillDiscoveryItem: {
             namespace: string;
@@ -14697,6 +14777,10 @@ export interface components {
             /** @enum {string} */
             matchType: "exact" | "lexical" | "semantic" | "hybrid";
             fitReason: string;
+            metadata: components["schemas"]["DiscoveryMetadata"];
+            labels: components["schemas"]["SkillLabelDto"][];
+            evaluation: components["schemas"]["DiscoveryEvaluation"];
+            download: components["schemas"]["DiscoveryDownload"];
             stepIds?: number[];
             stepMatches?: components["schemas"]["SkillDiscoveryStepMatch"][];
         };
@@ -16377,31 +16461,6 @@ export interface components {
             /** Format: int32 */
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
-        };
-        JsonNode: {
-            array?: boolean;
-            empty?: boolean;
-            null?: boolean;
-            float?: boolean;
-            number?: boolean;
-            /** @enum {string} */
-            nodeType?: "ARRAY" | "BINARY" | "BOOLEAN" | "MISSING" | "NULL" | "NUMBER" | "OBJECT" | "POJO" | "STRING";
-            int?: boolean;
-            long?: boolean;
-            short?: boolean;
-            double?: boolean;
-            bigDecimal?: boolean;
-            bigInteger?: boolean;
-            containerNode?: boolean;
-            valueNode?: boolean;
-            missingNode?: boolean;
-            object?: boolean;
-            pojo?: boolean;
-            integralNumber?: boolean;
-            floatingPointNumber?: boolean;
-            textual?: boolean;
-            boolean?: boolean;
-            binary?: boolean;
         };
         GithubCuratedRepositoryRequest: {
             ownerLogin: string;
@@ -34527,6 +34586,8 @@ export interface operations {
                 /** @description Skill origin; omitted means all sources */
                 source?: "all" | "platform" | "github";
                 label?: string[];
+                /** @description URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover */
+                filters?: string;
                 /** @description Optional response expansions. Supported value: labels */
                 include?: string[];
                 sort?: string;

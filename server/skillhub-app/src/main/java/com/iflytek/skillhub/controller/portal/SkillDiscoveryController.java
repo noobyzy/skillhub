@@ -42,12 +42,17 @@ public class SkillDiscoveryController extends BaseApiController {
 
     @PostMapping("/api/v1/skills/discover")
     @RateLimit(category = "search", authenticated = 60, anonymous = 0)
-    public ApiResponse<SkillDiscoveryResponse> discover(@RequestBody SkillDiscoveryRequest request,
+    public ApiResponse<SkillDiscoveryResponse> discover(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
+                    content = @io.swagger.v3.oas.annotations.media.Content(mediaType = "application/json",
+                            schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = SkillDiscoveryRequest.class)))
+            @RequestBody com.fasterxml.jackson.databind.JsonNode body,
             @RequestAttribute("userId") String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             @Parameter(description = "Set to true for the first auto page to stream NDJSON progress lines followed by one API envelope")
             @RequestHeader(value = "X-Discovery-Progress", required = false) String progress,
             Locale requestLocale, HttpServletResponse response) {
+        var request = SkillDiscoveryRequest.parse(body);
         if (!"true".equals(progress) || !"auto".equals(request.mode()) || request.cursor() != null) {
             return ok("response.success.read", discovery.discover(request, userId, roles, requestLocale));
         }

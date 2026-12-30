@@ -32,3 +32,7 @@ Show a pinned skill once, retain evidence for every supported action and give re
 ## Visible progress for long searches
 
 Give readers the generated subtasks as soon as planning completes. Increase the default per-call LLM timeout to 60 seconds and preserve explicit administrator settings.
+
+## Structured discovery and market filters
+
+Allow callers to constrain recall with platform categories, specific capabilities, raw readiness, platform coverage, two methodology axes and five quality dimensions. Return a stable, version-pinned discovery representation for every client.

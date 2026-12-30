@@ -58,6 +58,12 @@ public final class SkillWebUrls {
         return base + "/space/" + segment(namespace) + "/" + segment(slug);
     }
 
+    String versionDownload(String namespace, String slug, String version, long skillId) {
+        if (base == null || !base.regionMatches(true, 0, "https://", 0, 8)) return null;
+        return base + "/api/v1/skills/" + segment(namespace) + "/" + segment(slug)
+                + "/versions/" + segment(version) + "/download?skillId=" + skillId;
+    }
+
     private static String trustedBase(String value) {
         if (value == null || value.isBlank()) return null;
         String trimmed = value.trim();

@@ -31,6 +31,9 @@ public interface ObjectStorageService {
         return Optional.empty();
     }
 
+    /** Only invoked for authorized, installable discovery results. */
+    default Optional<String> persistedBundleUri(String key) { return Optional.empty(); }
+
     default Optional<PresignedUpload> presignPut(String key, Duration expiry) {
         return Optional.empty();
     }

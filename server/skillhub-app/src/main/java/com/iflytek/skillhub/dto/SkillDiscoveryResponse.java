@@ -11,12 +11,37 @@ public record SkillDiscoveryResponse(List<Item> items,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> steps,
         @JsonInclude(JsonInclude.Include.NON_NULL) Recommendation recommendation) {
     public SkillDiscoveryResponse(List<Item> items, String nextCursor) { this(items, nextCursor, List.of(), null); }
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(name = "DiscoveryMetadata", requiredProperties = {"name", "description"})
+    public record Metadata(@Schema(nullable = true) String name, @Schema(nullable = true) String description) {}
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(name = "DiscoveryDownload", requiredProperties = {"type", "url", "obsUri"})
+    public record Download(@Schema(allowableValues = "api") String type,
+                           @Schema(nullable = true, description = "Pinned HTTPS download with SkillHub authentication") String url,
+                           @Schema(nullable = true, description = "Existing OBS package, separate storage authorization required") String obsUri) {}
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(name = "DiscoveryEvaluation", requiredProperties = {"ootb", "os", "capabilities", "domain", "orientation", "quality"})
+    public record Evaluation(@Schema(nullable = true, allowableValues = {"yes", "no"}) String ootb,
+                             @Schema(nullable = true, allowableValues = {"universal", "nonUniversal"}) String os,
+                             List<String> capabilities, @Schema(nullable = true) String domain,
+                             @Schema(nullable = true) String orientation, Quality quality) {}
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    @Schema(name = "DiscoveryQuality", requiredProperties = {"safety", "completeness", "actionability", "maintainability", "cost_awareness"})
+    public record Quality(@Schema(nullable = true) String safety, @Schema(nullable = true) String completeness,
+                          @Schema(nullable = true) String actionability, @Schema(nullable = true) String maintainability,
+                          @Schema(nullable = true) String cost_awareness) {}
+
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     @Schema(name = "SkillDiscoveryItem", requiredProperties = {"namespace", "slug", "latestVersion", "displayName",
-            "summary", "source", "rank", "matchType", "fitReason"})
+            "summary", "source", "rank", "matchType", "fitReason", "metadata", "labels", "evaluation", "download"})
     public record Item(String namespace, String slug, String latestVersion, String displayName,
                        String summary, String source, int rank,
                        @Schema(allowableValues = {"exact", "lexical", "semantic", "hybrid"}) String matchType,
-                       String fitReason, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> stepIds,
+                       String fitReason, Metadata metadata, List<SkillLabelDto> labels, Evaluation evaluation,
+                       Download download, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> stepIds,
                        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<StepMatch> stepMatches) {}
 
     @Schema(name = "SkillDiscoveryStepMatch", requiredProperties = {"stepId", "score", "specialist", "fitReason"})

@@ -47,6 +47,24 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class S3StorageServiceTest {
+    @Test
+    void exposesOnlyPersistedPackagesWithExplicitObsDisclosure() {
+        var props = createProperties(true);
+        props.setPrefix("skillhub");
+        props.setBucket("test-bucket");
+        String key = "packages/7/9/bundle.zip";
+        var service = new S3StorageService(props) {
+            @Override public boolean exists(String path) { return key.equals(path); }
+        };
+        assertThat(service.persistedBundleUri(key)).isEmpty();
+        props.setExposeObsDirectory(true);
+        assertThat(service.persistedBundleUri("packages/7/10/bundle.zip")).isEmpty();
+        assertThat(service.persistedBundleUri("skills/7/9/SKILL.md")).isEmpty();
+        assertThat(service.persistedBundleUri(key)).contains("obs://test-bucket/skillhub/" + key);
+        assertThat(mock(ObjectStorageService.class, org.mockito.Mockito.CALLS_REAL_METHODS)
+                .persistedBundleUri(key)).isEmpty();
+    }
+
 
     @Test
     void buildS3ClientShouldDisableChunkedEncodingWhenConfigured() {

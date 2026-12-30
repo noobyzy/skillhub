@@ -96,6 +96,19 @@ public class S3StorageService implements ObjectStorageService {
         return Optional.of("obs://" + properties.getBucket() + "/" + path.substring(0, path.lastIndexOf('/') + 1));
     }
 
+    @Override
+    public Optional<String> persistedBundleUri(String key) {
+        if (!properties.isExposeObsDirectory() || key == null || !key.startsWith("packages/")
+                || !key.endsWith("/bundle.zip")) return Optional.empty();
+        try {
+            if (!exists(key)) return Optional.empty();
+            return Optional.of("obs://" + properties.getBucket() + "/" + objectKey(key));
+        } catch (StorageAccessException unavailable) {
+            // A transient HEAD failure cannot establish a durable location. Keep the API fallback.
+            return Optional.empty();
+        }
+    }
+
     @PostConstruct
     void init() {
         ApacheHttpClient.Builder httpClientBuilder = ApacheHttpClient.builder()

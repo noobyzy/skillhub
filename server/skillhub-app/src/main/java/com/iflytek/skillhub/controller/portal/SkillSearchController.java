@@ -12,6 +12,7 @@ import com.iflytek.skillhub.search.SkillSearchSource;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.service.SkillLabelProjectionService;
 import com.iflytek.skillhub.service.SkillSearchAppService;
+import com.iflytek.skillhub.service.SkillFilterCatalog;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.web.bind.annotation.*;
@@ -32,13 +33,15 @@ public class SkillSearchController extends BaseApiController {
     private static final int DEFAULT_PAGE = 0;
     private static final int DEFAULT_SIZE = 20;
 
+    private final SkillFilterCatalog filterCatalog;
     private final SkillSearchAppService skillSearchAppService;
     private final SkillLabelProjectionService skillLabelProjectionService;
 
     public SkillSearchController(SkillSearchAppService skillSearchAppService,
                                  SkillLabelProjectionService skillLabelProjectionService,
-                                 ApiResponseFactory responseFactory) {
+                                 SkillFilterCatalog filterCatalog, ApiResponseFactory responseFactory) {
         super(responseFactory);
+        this.filterCatalog = filterCatalog;
         this.skillSearchAppService = skillSearchAppService;
         this.skillLabelProjectionService = skillLabelProjectionService;
     }
@@ -52,6 +55,8 @@ public class SkillSearchController extends BaseApiController {
                     schema = @Schema(allowableValues = {"all", "platform", "github"}, defaultValue = "all"))
             @RequestParam(required = false) String source,
             @RequestParam(name = "label", required = false) java.util.List<String> labels,
+            @Parameter(description = "URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover")
+            @RequestParam(required = false) String filters,
             @Parameter(description = "Optional response expansions. Supported value: labels")
             @RequestParam(name = "include", required = false) List<String> include,
             @Parameter(schema = @Schema(defaultValue = DEFAULT_SORT))
@@ -64,17 +69,14 @@ public class SkillSearchController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
 
         boolean includeLabels = IncludeOptions.includesLabels(include);
-        SkillSearchAppService.SearchResponse response = skillSearchAppService.search(
-                q,
-                namespace,
-                normalizeSort(sort),
-                parseNonNegativeInt(page, DEFAULT_PAGE),
-                parsePositiveInt(size, DEFAULT_SIZE),
-                labels,
-                userId,
-                userNsRoles,
-                parseSource(source)
-        );
+        var origin = parseSource(source);
+        var order = normalizeSort(sort);
+        int index = parseNonNegativeInt(page, DEFAULT_PAGE);
+        int count = parsePositiveInt(size, DEFAULT_SIZE);
+        var response = filters == null
+                ? skillSearchAppService.search(q, namespace, order, index, count, labels, userId, userNsRoles, origin)
+                : skillSearchAppService.search(q, namespace, order, index, count, labels, userId, userNsRoles,
+                        origin, filterCatalog.parseQuery(filters));
 
         return ok("response.success.read", includeLabels ? withLabels(response) : response);
     }

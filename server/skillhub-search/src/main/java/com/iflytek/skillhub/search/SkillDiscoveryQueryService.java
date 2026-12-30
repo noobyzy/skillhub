@@ -12,12 +12,10 @@ public interface SkillDiscoveryQueryService {
     record StepMatch(int stepId, int score, boolean specialist, String evidence) {}
 
     record Hit(String namespace, String slug, String version, String displayName, String summary,
-               String source, String matchType, String evidence, List<StepMatch> stepMatches) {
-        public Hit(String namespace, String slug, String version, String displayName, String summary,
-                   String source, String matchType, String evidence) {
-            this(namespace, slug, version, displayName, summary, source, matchType, evidence, List.of());
-        }
-    }
+               String source, String matchType, String evidence, List<StepMatch> stepMatches, long versionId) {}
+
+    /** Authorize again after loading metadata and resolving storage locations. */
+    java.util.Set<Long> eligibleVersions(SearchQuery query, List<Long> versionIds);
 
     record Page(List<Hit> hits, String nextCursor, List<String> steps) {
         public Page(List<Hit> hits, String nextCursor) { this(hits, nextCursor, List.of()); }
