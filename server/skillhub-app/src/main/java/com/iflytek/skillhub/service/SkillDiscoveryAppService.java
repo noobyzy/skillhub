@@ -27,7 +27,9 @@ public class SkillDiscoveryAppService {
                                           Locale requestLocale) {
         var source = SkillSearchSource.valueOf(request.source().toUpperCase(Locale.ROOT));
         var query = search.discoveryQuery(request.task(), request.namespace(), request.limit(), userId, roles, source);
-        var page = discovery.discover(query, request.topK(), request.cursor());
+        var page = "direct".equals(request.mode())
+                ? discovery.discover(query, request.topK(), request.cursor())
+                : discovery.discoverPlan(query, request.topK(), request.cursor(), "auto".equals(request.mode()));
         Locale locale = request.locale() == null ? requestLocale : Locale.forLanguageTag(request.locale());
         var items = new ArrayList<SkillDiscoveryResponse.Item>(page.hits().size());
         for (var hit : page.hits()) {
@@ -35,8 +37,8 @@ public class SkillDiscoveryAppService {
                     ? messages.getMessage("discovery.reason." + hit.matchType(), null, locale)
                     : messages.getMessage("discovery.reason.evidence", new Object[]{hit.evidence()}, locale);
             items.add(new SkillDiscoveryResponse.Item(hit.namespace(), hit.slug(), hit.version(), hit.displayName(),
-                    hit.summary(), hit.source(), items.size() + 1, hit.matchType(), reason));
+                    hit.summary(), hit.source(), items.size() + 1, hit.matchType(), reason, hit.stepIds()));
         }
-        return new SkillDiscoveryResponse(items, page.nextCursor());
+        return new SkillDiscoveryResponse(items, page.nextCursor(), page.steps());
     }
 }

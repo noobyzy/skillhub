@@ -7,11 +7,13 @@ import java.util.List;
 @Schema(requiredProperties = "items")
 public record SkillDiscoveryResponse(List<Item> items,
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        @Schema(description = "Present while candidates remain, even when the current page is empty") String nextCursor) {
+        @Schema(description = "Present while candidates remain, even when the current page is empty") String nextCursor,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> steps) {
+    public SkillDiscoveryResponse(List<Item> items, String nextCursor) { this(items, nextCursor, List.of()); }
     @Schema(name = "SkillDiscoveryItem", requiredProperties = {"namespace", "slug", "latestVersion", "displayName",
             "summary", "source", "rank", "matchType", "fitReason"})
     public record Item(String namespace, String slug, String latestVersion, String displayName,
                        String summary, String source, int rank,
                        @Schema(allowableValues = {"exact", "lexical", "semantic", "hybrid"}) String matchType,
-                       String fitReason) {}
+                       String fitReason, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Integer> stepIds) {}
 }

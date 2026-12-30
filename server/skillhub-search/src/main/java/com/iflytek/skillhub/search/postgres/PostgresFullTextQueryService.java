@@ -61,6 +61,8 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
     private DiscoveryCandidateFilter candidateFilter;
     private DiscoveryTaskSelector taskSelector;
     private DiscoveryReranker reranker;
+    @Autowired(required = false)
+    private DiscoveryModelSettings settings;
     private final DiscoveryRankedWindows rankedWindows = new DiscoveryRankedWindows();
 
     @Autowired(required = false)
@@ -395,6 +397,20 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
 
     @Override
     public Page discover(SearchQuery query, int topK, String cursor) {
+        return runDiscovery(query, topK, cursor, null);
+    }
+
+    @Override
+    public Page discoverPlan(SearchQuery query, int topK, String cursor, boolean auto) {
+        return runDiscovery(query, topK, cursor, auto);
+    }
+
+    private Page runDiscovery(SearchQuery query, int topK, String cursor, Boolean auto) {
+        return settings == null ? retrieve(query, topK, cursor, auto)
+                : settings.withModels(() -> retrieve(query, topK, cursor, auto));
+    }
+
+    private Page retrieve(SearchQuery query, int topK, String cursor, Boolean auto) {
         if (cursor != null && !DISCOVERY_CURSOR.matcher(cursor).matches()) {
             throw new DomainBadRequestException("error.discovery.cursor.invalid");
         }
@@ -406,6 +422,12 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         from.append("AND ((s.visibility = 'PUBLIC' AND n.status <> 'ARCHIVED') OR EXISTS "
                 + "(SELECT 1 FROM namespace_member m WHERE m.namespace_id = s.namespace_id AND m.user_id = :reader)) ");
         String eligible = from.toString();
+        if (auto != null) {
+            if (taskSelector == null || vectorIndex == null || !vectorIndex.ready()) throw new DiscoveryUnavailableException();
+            var plan = auto ? taskSelector.plan(query.keyword(), query.visibilityScope().userId())
+                    : DiscoveryTaskPlan.manual(query.keyword());
+            return plannedCandidates(query, eligible, topK, cursor, plan);
+        }
         // Slugs never contain spaces. Resolve possible exact lookups before starting inference.
         if (vectorIndex != null && taskSelector != null && task != null && !task.contains(" ")) {
             var exactMatches = lexicalDiscoveryCandidates(query, eligible, task, null, topK, true);
@@ -491,7 +513,29 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         return ranked;
     }
 
-    private Map<Object, String> recommendCandidates(SearchQuery query, String eligible, List<Object[]> candidates) {
+    private Page plannedCandidates(SearchQuery query, String eligible, int topK, String cursor, DiscoveryTaskPlan plan) {
+        var inputs = plan.inputs();
+        var vectors = vectorIndex.stepVectors(inputs, query.visibilityScope().userId());
+        var channels = new ArrayList<List<Object[]>>();
+        var types = new HashMap<Object, String>();
+        for (int i = 0; i < inputs.size(); i++) {
+            String text = normalizeKeyword(inputs.get(i));
+            int quota = Math.min(topK, i == inputs.size() - 1 ? 30 : 15);
+            var words = lexicalDiscoveryCandidates(query, eligible, text, buildPrefixTsQuery(text), quota, false);
+            var semantic = semanticCandidates(query, eligible, quota, List.of(vectors.get(i)));
+            var channelTypes = new HashMap<Object, String>();
+            var ranked = fuse(words, semantic, channelTypes, quota);
+            for (var row : ranked) {
+                types.merge(row[0], channelTypes.getOrDefault(row[0], "lexical"),
+                        (left, right) -> left.equals(right) ? left : "hybrid");
+            }
+            channels.add(ranked);
+        }
+        return discoveryPage(query, eligible, DiscoveryTaskPlan.balance(channels, topK), types, topK, cursor, false, plan);
+    }
+
+    private Map<Object, DiscoveryTaskPlan.Match> recommendCandidates(SearchQuery query, String eligible,
+                                                                      List<Object[]> candidates, DiscoveryTaskPlan plan) {
         var visible = projectCandidates(query, eligible, candidates, true);
         var shortlist = new ArrayList<DiscoveryTaskSelector.Candidate>(visible.size());
         var ordered = new ArrayList<Object[]>(visible.size());
@@ -503,18 +547,30 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             ordered.add(candidate);
             shortlist.add(new DiscoveryTaskSelector.Candidate(Objects.toString(row[4], (String) row[2]), documentation));
         }
+        var evidence = new HashMap<Object, DiscoveryTaskPlan.Match>();
+        if (plan != null) {
+            plan.select(taskSelector, query.keyword(), shortlist).forEach((index, match) ->
+                    evidence.put(ordered.get(index)[0], match));
+            return evidence;
+        }
         var selected = taskSelector.select(query.keyword(), shortlist);
-        var evidence = new HashMap<Object, String>();
         for (var selection : selected) {
             Object[] candidate = ordered.get(selection.index());
-            evidence.put(candidate[0], selection.evidence());
+            evidence.put(candidate[0], new DiscoveryTaskPlan.Match(selection.evidence(), List.of()));
         }
         return evidence;
     }
 
     private Page discoveryPage(SearchQuery query, String eligible, List<Object[]> candidates,
                                Map<Object, String> matchTypes, int topK, String cursor, boolean exactOnly) {
-        String fingerprint = cursor == null ? null : discoveryFingerprint(query, topK, candidates);
+        return discoveryPage(query, eligible, candidates, matchTypes, topK, cursor, exactOnly, null);
+    }
+
+    private Page discoveryPage(SearchQuery query, String eligible, List<Object[]> candidates,
+                               Map<Object, String> matchTypes, int topK, String cursor, boolean exactOnly,
+                               DiscoveryTaskPlan plan) {
+        List<String> steps = plan == null ? List.of() : plan.steps();
+        String fingerprint = cursor == null ? null : discoveryFingerprint(query, topK, candidates, plan);
         int start = 0;
         if (cursor != null) {
             int separator = cursor.indexOf('.');
@@ -524,14 +580,14 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             start = Integer.parseInt(cursor, 0, separator, 10);
             if (start >= candidates.size()) throw new DomainBadRequestException("error.discovery.cursor.invalid");
         }
-        if (candidates.isEmpty()) return new Page(List.of(), null);
+        if (candidates.isEmpty()) return new Page(List.of(), null, steps);
 
         boolean recommend = !exactOnly && taskSelector != null;
         boolean filter = !exactOnly && candidateFilter != null;
         int batchSize = recommend ? DiscoveryTaskSelector.WINDOW : filter ? DiscoveryCandidateFilter.WINDOW : query.size();
         int end = Math.min(start + batchSize, candidates.size());
         var batch = candidates.subList(start, end);
-        Map<Object, String> evidence = recommend ? recommendCandidates(query, eligible, batch) : Map.of();
+        Map<Object, DiscoveryTaskPlan.Match> evidence = recommend ? recommendCandidates(query, eligible, batch, plan) : Map.of();
         var selected = recommend ? batch.stream().filter(row -> evidence.containsKey(row[0])).toList()
                 : filter ? filterCandidates(query, eligible, batch) : batch;
         // Recheck live eligibility after inference, using only the pinned versions from this batch.
@@ -544,17 +600,18 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
             if (row != null) hits.add(new Hit((String) row[1], (String) row[2], (String) row[3],
                     (String) row[4], (String) row[5], Boolean.TRUE.equals(row[6]) ? "github" : "platform",
                     Boolean.TRUE.equals(candidate[1]) ? "exact" : matchTypes.getOrDefault(candidate[0], "lexical"),
-                    evidence.get(candidate[0])));
+                    recommend ? evidence.get(candidate[0]).evidence() : null,
+                    recommend ? evidence.get(candidate[0]).stepIds() : List.of()));
         }
-        if (offset == candidates.size()) return new Page(hits, null);
+        if (offset == candidates.size()) return new Page(hits, null, steps);
         if (fingerprint == null) {
-            fingerprint = discoveryFingerprint(query, topK, candidates);
-            if (!exactOnly && reranker != null) rankedWindows.remember(fingerprint, candidates);
+            fingerprint = discoveryFingerprint(query, topK, candidates, plan);
+            if (!exactOnly && plan == null && reranker != null) rankedWindows.remember(fingerprint, candidates);
         }
-        return new Page(hits, offset + "." + fingerprint);
+        return new Page(hits, offset + "." + fingerprint, steps);
     }
 
-    private String discoveryFingerprint(SearchQuery query, int topK, List<Object[]> candidates) {
+    private String discoveryFingerprint(SearchQuery query, int topK, List<Object[]> candidates, DiscoveryTaskPlan plan) {
         // Bind an offset to the same identity and order. The digest grants no access to a version.
         var input = new StringBuilder().append(query.visibilityScope().userId()).append('\0')
                 .append(query.source()).append('\0').append(query.namespaceId()).append('\0')
@@ -563,7 +620,14 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
                 .append(taskSelector != null ? "selector" : candidateFilter != null ? "pair" : "recall").append('\0')
                 .append(query.keyword()).append('\0');
         if (reranker != null) input.append("rerank:").append(reranker.model()).append('\0');
-        if (taskSelector != null) input.append(taskSelector.model()).append('\0');
+        if (plan != null) {
+            input.append("plan:").append(plan.summary().length()).append(':').append(plan.summary());
+            input.append(':').append(plan.steps().size());
+            for (var entry : plan.steps()) input.append(':').append(entry.length()).append(':').append(entry);
+            for (var entry : plan.constraints()) input.append(':').append(entry.length()).append(':').append(entry);
+            input.append('\0');
+        }
+        if (taskSelector != null) input.append(taskSelector.identity()).append('\0');
         for (Object[] candidate : candidates) input.append(candidate[0]).append(',');
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -614,6 +678,11 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
     @SuppressWarnings("unchecked")
     private List<Object[]> semanticCandidates(SearchQuery query, String eligible, int topK) {
         List<String> vectors = vectorIndex.queryVectors(query.keyword(), query.visibilityScope().userId());
+        return semanticCandidates(query, eligible, topK, vectors);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object[]> semanticCandidates(SearchQuery query, String eligible, int topK, List<String> vectors) {
         var distances = new java.util.StringJoiner(", ", "LEAST(", ")");
         for (int i = 0; i < vectors.size(); i++) {
             distances.add("(e.embedding <=> CAST(:embedding" + i + " AS vector))");

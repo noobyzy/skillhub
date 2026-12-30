@@ -116,4 +116,30 @@ class SkillDiscoveryControllerTest {
                 .andExpect(jsonPath("$.code").value(429));
         verifyNoInteractions(search);
     }
+
+    @Test
+    void enforcesPlanModesAndManualStepCount() throws Exception {
+        when(search.discover(any(), eq("reader"), any(), any())).thenReturn(new SkillDiscoveryResponse(
+                List.of(), null, List.of("a", "b")));
+        mvc.perform(session("{\"task\":\"a\\nb\",\"mode\":\"manual\"}").with(csrf()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.steps[1]").value("b"));
+        verify(search).discover(argThat(r -> r.mode().equals("manual") && r.task().equals("a\nb")), eq("reader"), any(), any());
+        for (var input : List.of("{\"task\":\"a\",\"mode\":\"manual\"}",
+                "{\"task\":\"a\\n \\n\",\"mode\":\"manual\"}", "{\"task\":\"a\",\"mode\":\"other\"}",
+                "{\"task\":\"1\\n2\\n3\\n4\\n5\\n6\\n7\\n8\\n9\",\"mode\":\"manual\"}")) {
+            mvc.perform(session(input).with(csrf())).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void ordinaryReadersCannotInspectOrConfigureProviders() throws Exception {
+        var user = new PlatformPrincipal("reader", "Reader", null, null, null, Set.of("USER"));
+        var auth = new UsernamePasswordAuthenticationToken(user, null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        String url = "/api/v1/admin/discovery-models";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url)
+                .with(authentication(auth))).andExpect(status().isForbidden());
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url + "/llm")
+                .with(authentication(auth)).with(csrf()).contentType("application/json").content("{}"))
+                .andExpect(status().isForbidden());
+    }
 }

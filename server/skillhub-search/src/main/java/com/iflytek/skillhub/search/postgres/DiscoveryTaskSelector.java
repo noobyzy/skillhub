@@ -3,6 +3,7 @@ package com.iflytek.skillhub.search.postgres;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Duration;
@@ -56,6 +57,9 @@ class DiscoveryTaskSelector {
     record Candidate(String name, String documentation) {}
     record Selection(int index, String evidence) {}
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DiscoveryModelSettings settings;
+    private final DiscoveryQueryVectorCache plans = new DiscoveryQueryVectorCache();
     private final ObjectMapper mapper;
     private final String modelName;
     private final OpenAiChatModel chatModel;
@@ -88,7 +92,18 @@ class DiscoveryTaskSelector {
     }
 
     String model() {
-        return modelName;
+        return settings == null ? modelName : settings.llm().model();
+    }
+
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30000)
+    void expirePlans() { plans.expire(); }
+
+    DiscoveryTaskPlan plan(String task, String reader) {
+        return DiscoveryTaskPlan.auto(this, task, reader, plans);
+    }
+
+    String identity() {
+        return settings == null ? model() : settings.llm().identity;
     }
 
     List<Selection> select(String task, List<Candidate> candidates) {
@@ -106,36 +121,41 @@ class DiscoveryTaskSelector {
     }
 
     private List<Selection> requestSelections(String task, List<Candidate> candidates) {
+        var presented = new ArrayList<Map<String, Object>>(candidates.size());
+        for (int i = 0; i < candidates.size(); i++) {
+            Candidate candidate = candidates.get(i);
+            presented.add(Map.of("id", i + 1, "name", candidate.name(), "documentation", candidate.documentation()));
+        }
+        return parse(generate(INSTRUCTIONS, SCHEMA, Map.of("task", task, "candidates", presented)), candidates);
+    }
+
+    JsonNode generate(String instructions, String schema, Object payload) {
         try {
-            var presented = new ArrayList<Map<String, Object>>(candidates.size());
-            for (int i = 0; i < candidates.size(); i++) {
-                Candidate candidate = candidates.get(i);
-                presented.add(Map.of("id", i + 1, "name", candidate.name(), "documentation", candidate.documentation()));
-            }
-            String input = mapper.writeValueAsString(Map.of("task", task, "candidates", presented));
+            String input = mapper.writeValueAsString(payload);
             var builder = OpenAiChatOptions.builder()
-                    .model(modelName)
+                    .model(model())
                     .maxTokens(MAX_COMPLETION_TOKENS)
                     .strict(true)
-                    .outputSchema(SCHEMA);
+                    .outputSchema(schema);
             if (disableThinking) {
                 builder.extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", false)));
             }
             var options = builder.build();
-            var request = new Prompt(List.of(new SystemMessage(INSTRUCTIONS), new UserMessage(input)), options);
+            var request = new Prompt(List.of(new SystemMessage(instructions), new UserMessage(input)), options);
             ChatResponse response;
             try {
-                response = chatModel.call(request);
+                var provider = settings == null ? null : settings.llm();
+                response = provider == null ? chatModel.call(request) : provider.invoke(() -> provider.chat.call(request));
             } catch (RuntimeException e) {
                 throw new DiscoveryUnavailableException();
             }
-            return parse(response, candidates);
+            return read(response);
         } catch (IOException e) {
             throw new DiscoveryUnavailableException();
         }
     }
 
-    private List<Selection> parse(ChatResponse response, List<Candidate> candidates) throws IOException {
+    private JsonNode read(ChatResponse response) throws IOException {
         var results = response == null ? null : response.getResults();
         if (results == null || results.size() != 1) throw new DiscoveryUnavailableException();
         var generation = results.get(0);
@@ -146,6 +166,11 @@ class DiscoveryTaskSelector {
         var reader = mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
                 .with(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
         var output = reader.readTree(text);
+        if (output == null || !output.isObject()) throw new DiscoveryUnavailableException();
+        return output;
+    }
+
+    private List<Selection> parse(JsonNode output, List<Candidate> candidates) {
         var selections = output.path("selections");
         if (!output.isObject() || output.size() != 1 || !selections.isArray() || selections.size() > candidates.size()) {
             throw new DiscoveryUnavailableException();
@@ -157,16 +182,16 @@ class DiscoveryTaskSelector {
             int position = id.asInt();
             var evidence = selection.path("evidence");
             if (!selection.isObject() || selection.size() != 2 || !id.isIntegralNumber() || !id.canConvertToInt()
-                    || position < 1 || position > candidates.size() || seen.get(position - 1) || !evidence.isTextual()) {
-                throw new DiscoveryUnavailableException();
-            }
+                    || position < 1 || position > candidates.size() || !evidence.isTextual()) continue;
+            if (seen.get(position - 1)) throw new DiscoveryUnavailableException();
             String quote = evidence.textValue();
             if (quote.isBlank() || quote.codePointCount(0, quote.length()) > MAX_ACCEPTED_QUOTE_LENGTH
                     || quote.codePoints().anyMatch(Character::isISOControl)
-                    || !candidates.get(position - 1).documentation().contains(quote)) throw new DiscoveryUnavailableException();
+                    || !candidates.get(position - 1).documentation().contains(quote)) continue;
             seen.set(position - 1);
             result.add(new Selection(position - 1, quote));
         }
+        if (!selections.isEmpty() && result.isEmpty()) throw new DiscoveryUnavailableException();
         return result;
     }
 }

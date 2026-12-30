@@ -45,7 +45,7 @@ describe('market search controls', () => {
     const { rerender, ...props } = setup()
     const onModeChange = vi.fn()
     const onSignIn = vi.fn()
-    const discovery = { active: false, signedIn: true, authLoading: false, disabled: false, submitRef: null, onModeChange, onSignIn }
+    const discovery = { method: 'direct' as const, taskLength: 0, stepCount: 0, onMethod: vi.fn(), active: false, signedIn: true, authLoading: false, disabled: false, submitRef: null, onModeChange, onSignIn }
     const query = 'Turn the meeting transcript into a list of assigned action items'
     rerender(<MarketSearchControls {...props} query={query} discovery={discovery} />)
     expect(screen.getByRole<HTMLInputElement>('radio', { name: 'search.discovery.keyword' }).checked).toBe(true)

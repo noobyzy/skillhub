@@ -27,6 +27,8 @@ public class DiscoveryEmbeddingClient {
     private final DiscoveryCalibration calibration;
     private final OpenAiEmbeddingOptions options;
     private final OpenAiEmbeddingModel embeddingModel;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DiscoveryModelSettings settings;
     final boolean taskExamples;
     final String generation;
 
@@ -68,14 +70,19 @@ public class DiscoveryEmbeddingClient {
                 .build();
     }
 
+    String generation() { return settings == null ? generation : settings.generation(generation); }
+    List<String> steps(List<String> tasks) { return embed(tasks, queryPrefix); }
     List<String> queries(String task) { return embed(DiscoveryQueryInputs.forTask(task), queryPrefix); }
     List<String> passages(List<String> texts) { return embed(texts, passagePrefix); }
 
     private List<String> embed(List<String> inputs, String prefix) {
         if (embeddingModel == null) throw new DiscoveryUnavailableException();
         try {
-            var request = new EmbeddingRequest(inputs.stream().map(text -> prefix + text).toList(), options);
-            EmbeddingResponse response = embeddingModel.call(request);
+            var provider = settings == null ? null : settings.embedding();
+            var request = new EmbeddingRequest(inputs.stream().map(text -> prefix + text).toList(),
+                    provider == null ? options : provider.options);
+            EmbeddingResponse response = provider == null ? embeddingModel.call(request)
+                    : provider.invoke(() -> provider.encoder.call(request));
             var rows = response == null ? null : response.getResults();
             if (rows == null || rows.size() != inputs.size()) throw new DiscoveryUnavailableException();
             String[] result = new String[inputs.size()];

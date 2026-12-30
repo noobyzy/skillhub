@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import * as Popover from '@radix-ui/react-popover'
-import { Bookmark, Check, ChevronDown, GitBranch, Layers, LayoutGrid, SlidersHorizontal } from 'lucide-react'
+import { ListOrdered, ScanLine, Split, Search, Bookmark, Check, ChevronDown, GitBranch, Layers, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { LabelItem, SkillSource } from '@/api/types'
 import { Button } from '@/shared/ui/button'
+import { Textarea } from '@/shared/ui/textarea'
 import { Input } from '@/shared/ui/input'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -19,6 +20,10 @@ interface MarketSearchControlsProps {
   onSearch: (value: string) => void
   discovery?: {
     active: boolean
+    method: 'direct' | 'auto' | 'manual'
+    taskLength: number
+    stepCount: number
+    onMethod: (method: 'direct' | 'auto' | 'manual') => void
     signedIn: boolean
     authLoading: boolean
     disabled: boolean
@@ -126,11 +131,50 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
           </div>
         ) : (
           <>
-            <SearchBar variant="market" analyticsId={taskMode ? 'search.discovery.submit' : 'search.query.submit'} value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
-              placeholder={t(taskMode ? 'search.discovery.placeholder' : 'search.market.placeholder')} maxLength={taskMode ? DISCOVERY_INPUT_LENGTH : undefined}
-              isSearching={!taskMode && props.isUpdating} submitDisabled={taskMode && discovery.disabled}
-              submitLabel={taskMode ? t('search.discovery.submit') : undefined} submitRef={taskMode ? discovery.submitRef : undefined} />
-            {taskMode && <p className="mt-2 text-sm text-muted-foreground">{t('search.discovery.example')}</p>}
+            {taskMode && <fieldset className="mb-3 flex flex-wrap items-center gap-1.5">
+              <legend className="sr-only">{t('search.discovery.strategy')}</legend>
+              {(['direct', 'auto', 'manual'] as const).map(value => {
+                const Icon = { direct: ScanLine, auto: Split, manual: ListOrdered }[value]
+                return <label key={value} className="cursor-pointer">
+                  <input type="radio" name={modeGroup + '-method'} className="peer sr-only" value={value}
+                    checked={value === discovery.method} onChange={() => discovery.onMethod(value)} />
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2.5 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary peer-checked:border-border peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                    <Icon aria-hidden="true" className="size-4" />{t('search.discovery.' + value)}
+                  </span>
+                </label>
+              })}
+            </fieldset>}
+            {taskMode && discovery.method !== 'direct' ? (
+              <form data-analytics-id="search.discovery.submit" onSubmit={event => { event.preventDefault(); props.onSearch(props.query) }}>
+                <Textarea rows={4} maxLength={DISCOVERY_INPUT_LENGTH} value={props.query} onChange={e => props.onQueryChange(e.target.value)}
+                  aria-label={t('search.discovery.' + discovery.method)} aria-describedby={modeGroup + '-help'}
+                  aria-invalid={discovery.taskLength > 1000 || discovery.stepCount > 8 && discovery.method === 'manual'}
+                  placeholder={t(discovery.method === 'auto' ? 'search.discovery.autoExample' : 'search.discovery.manualExample')}
+                  onKeyDown={event => {
+                    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                      event.preventDefault()
+                      if (!discovery.disabled) event.currentTarget.form?.requestSubmit()
+                    }
+                  }} />
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <p id={modeGroup + '-help'} className="flex-1 basis-48 text-sm text-muted-foreground">
+                    {discovery.method === 'auto' ? t('search.discovery.autoHelp') : t('search.discovery.manualHelp', { total: discovery.stepCount })}
+                  </p>
+                  <span className={cn('text-xs tabular-nums text-muted-foreground', discovery.taskLength > 1000 && 'text-destructive')}>{discovery.taskLength}/1000</span>
+                  <Button type="submit" ref={discovery.submitRef} disabled={discovery.disabled}>
+                    <Search className="mr-2 size-4" aria-hidden="true" />{t('search.discovery.submit')}
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <SearchBar variant="market" analyticsId={taskMode ? 'search.discovery.submit' : 'search.query.submit'} value={props.query} onChange={props.onQueryChange} onSearch={props.onSearch}
+                placeholder={t(taskMode ? 'search.discovery.placeholder' : 'search.market.placeholder')} maxLength={taskMode ? DISCOVERY_INPUT_LENGTH : undefined}
+                isSearching={!taskMode && props.isUpdating} submitDisabled={taskMode && discovery.disabled}
+                submitLabel={taskMode ? t('search.discovery.submit') : undefined} submitRef={taskMode ? discovery.submitRef : undefined} />
+            )}
+            {taskMode && discovery.method === 'direct' && <p className="mt-2 text-sm text-muted-foreground">
+              {t('search.discovery.example')} <span className={cn('tabular-nums', discovery.taskLength > 1000 && 'text-destructive')}>{discovery.taskLength}/1000</span>
+            </p>}
           </>
         )}
       </section>

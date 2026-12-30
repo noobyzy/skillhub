@@ -92,3 +92,20 @@ it('renders a 200-character evidence quote in full with the localized reason', a
   renderResults()
   expect((await screen.findByText(fitReason)).textContent).toBe(fitReason)
 })
+
+it.each(['manual', 'auto'] as const)('groups %s matches while preserving uncovered steps and the mode on pagination', async method => {
+  const steps = ['转写录音', '整理表格', '制作幻灯片']
+  vi.mocked(discoverSkills).mockResolvedValueOnce({ steps, items: [{ ...note, stepIds: [1, 2] }], nextCursor: 'more' })
+    .mockResolvedValueOnce({ steps, items: [{ ...note, slug: 'slides', stepIds: [3] }] })
+  render(<QueryClientProvider client={new QueryClient()}>
+    <TaskDiscovery method={method} task={steps.join('\n')} run={2} viewer="reader" signedIn source="all"
+      namespace="" locale="zh" onDismiss={vi.fn()} />
+  </QueryClientProvider>)
+  await screen.findByText('search.discovery.uncovered')
+  expect(screen.getAllByText('team/notes@1.0.2')).toHaveLength(2)
+  expect(vi.mocked(discoverSkills).mock.calls[0][0]).toMatchObject({ mode: method, task: steps.join('\n') })
+  fireEvent.click(screen.getByRole('button', { name: 'search.market.loadMore' }))
+  await screen.findByText('team/slides@1.0.2')
+  expect(vi.mocked(discoverSkills).mock.calls[1][0]).toMatchObject({ mode: method, cursor: 'more' })
+  expect(screen.queryByText('search.discovery.uncovered')).toBeNull()
+})

@@ -14,7 +14,13 @@ public record SkillDiscoveryRequest(
         String locale, String namespace,
         @Schema(allowableValues = {"all", "platform", "github"}, defaultValue = "all") String source,
         @Schema(minimum = "10", maximum = "500", defaultValue = "100") int topK,
-        @Schema(maxLength = 68, description = "Continuation from the previous page for the same task and filters") String cursor) {
+        @Schema(maxLength = 68, description = "Continuation from the previous page for the same task and filters") String cursor,
+        @Schema(allowableValues = {"direct", "auto", "manual"},
+                description = "Manual tasks contain 2 to 8 nonblank lines") String mode) {
+
+    public SkillDiscoveryRequest(String task, int limit, String locale, String namespace, String source, int topK, String cursor) {
+        this(task, limit, locale, namespace, source, topK, cursor, "direct");
+    }
 
     // Validate JSON types before Jackson can coerce a decimal or a quoted number to an integer.
     @JsonCreator(mode = JsonCreator.Mode.DELEGATING)
@@ -22,6 +28,13 @@ public record SkillDiscoveryRequest(
         String task = text(body, "task");
         if (task == null || (task = task.strip()).isEmpty() || task.codePointCount(0, task.length()) > 1000) {
             throw invalid();
+        }
+        String mode = text(body, "mode");
+        if (mode == null) mode = "direct";
+        if (!java.util.Set.of("direct", "auto", "manual").contains(mode)) throw invalid();
+        if (mode.equals("manual")) {
+            long lines = task.lines().filter(line -> !line.isBlank()).count();
+            if (lines < 2 || lines > 8) throw invalid();
         }
         int size = integer(body, "limit", 1, 20, 8);
         int topK = integer(body, "topK", SkillDiscoveryQueryService.MIN_TOP_K,
@@ -41,7 +54,7 @@ public record SkillDiscoveryRequest(
             throw new DomainBadRequestException("error.search.source.invalid");
         }
         return new SkillDiscoveryRequest(task, size, locale, text(body, "namespace"),
-                source == null ? "all" : source, topK, cursor);
+                source == null ? "all" : source, topK, cursor, mode);
     }
 
     private static int integer(JsonNode body, String field, int minimum, int maximum, int fallback) {

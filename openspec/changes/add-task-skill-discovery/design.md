@@ -57,3 +57,7 @@ Generate Web types from OpenAPI. The marketplace pairs a shared input with an ex
 ## Risks / Trade-offs
 
 Delayed embeddings, visibility changes and version promotion can race; all three must be checked on retrieval/projection. Exact vector scan cost depends on the filtered directory size. Record size, concurrency, cache conditions and split inference/SQL timings on real PostgreSQL and the internal model. A generation or provider failure is retryable 503. Successful empty recall is 200. Users may initiate ordinary search in either case. Keep the entry limited to verification environments until all language, permission and consumer gates pass.
+
+## Explicit task plans
+
+Keep direct queries as the default. For automatic requests derive a bounded summary, ordered steps and constraints. For manual requests take each nonblank line in order. Batch the overview and steps in one embedding request. Fuse eligible lexical and vector lists per step and interleave unique versions before selecting the next 20. Ground each assignment in a numbered excerpt. Preserve pagination, rechecking live access. Bind plans to reader, task, model and cursor. Configuration changes replace the model clients atomically. Isolate vector generations by endpoint and model. Keep credentials server-side and use separate concurrency and time limits.

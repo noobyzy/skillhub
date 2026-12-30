@@ -3670,3 +3670,20 @@ export const notificationApi = {
     })
   },
 }
+
+export type DiscoveryProvider = keyof Pick<components['schemas']['DiscoveryModelConfiguration'], 'embedding' | 'llm'>
+export type DiscoveryModelView = components['schemas']['DiscoveryModelView']
+export type DiscoveryModelUpdate = components['schemas']['DiscoveryModelUpdate']
+
+export const discoveryModels = {
+  async read(signal?: AbortSignal) {
+    const result = await client.GET('/api/v1/admin/discovery-models', { headers: withRequestHeaders(), signal })
+    return unwrapOpenApiResponse<components['schemas']['DiscoveryModelConfiguration']>(result.data, result.error, result.response)
+  },
+  async update(kind: DiscoveryProvider, body: DiscoveryModelUpdate) {
+    const result = await client.PUT('/api/v1/admin/discovery-models/{kind}', {
+      params: { path: { kind } }, body, headers: await ensureCsrfHeaders(),
+    })
+    return unwrapOpenApiResponse<components['schemas']['DiscoveryModelConfiguration']>(result.data, result.error, result.response)
+  },
+}

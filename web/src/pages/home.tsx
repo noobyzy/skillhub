@@ -1,3 +1,4 @@
+import { DiscoveryModelDialog } from '@/features/search/discovery-model-dialog'
 import { useSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -56,7 +57,7 @@ export function HomePage() {
           <SearchBar analyticsId="search.query.submit" onSearch={handleSearch} />
         </div>
 
-        <div className="flex items-center justify-center gap-4 animate-fade-up delay-2">
+        <div className="flex flex-wrap items-center justify-center gap-4 animate-fade-up delay-2">
           <button data-analytics-id="navigation.skills.open"
             className="px-8 py-3.5 rounded-xl text-base font-medium text-white bg-[#202020] shadow-sm hover:bg-[#111] transition-colors"
             onClick={() => navigate({ to: '/search', search: { q: '', sort: 'relevance', page: 0, starredOnly: false } })}
@@ -70,6 +71,7 @@ export function HomePage() {
           >
             {t('home.publishSkill')}
           </button>
+          <DiscoveryModelDialog />
         </div>
       </div>
 

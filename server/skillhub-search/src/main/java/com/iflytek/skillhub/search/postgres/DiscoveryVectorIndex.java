@@ -32,7 +32,9 @@ public class DiscoveryVectorIndex {
     private final DiscoveryEmbeddingClient client;
     private final DiscoveryQueryVectorCache queryCache = new DiscoveryQueryVectorCache();
     private volatile boolean initialized;
-    private volatile boolean ready;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DiscoveryModelSettings settings;
+    private volatile String readyGeneration;
     final double threshold;
 
     public DiscoveryVectorIndex(JdbcTemplate jdbc, TransactionTemplate transaction, DiscoveryEmbeddingClient client,
@@ -48,10 +50,19 @@ public class DiscoveryVectorIndex {
         this.threshold = threshold;
     }
 
-    String generation() { return client.generation; }
+    String generation() { return client.generation(); }
     String inputHash() { return inputHash; }
+    public boolean ready() { return generation().equals(readyGeneration); }
+
+    List<String> stepVectors(List<String> inputs, String reader) {
+        if (!ready()) throw new DiscoveryUnavailableException();
+        return queryCache.get("steps:" + generation(), reader, inputs.stream()
+                .map(text -> text.length() + ":" + text).collect(java.util.stream.Collectors.joining()),
+                () -> client.steps(inputs));
+    }
+
     List<String> queryVectors(String task, String reader) {
-        if (!ready) throw new DiscoveryUnavailableException();
+        if (!ready()) throw new DiscoveryUnavailableException();
         long start = System.nanoTime();
         try {
             var result = loadVectors(task, reader);
@@ -72,6 +83,11 @@ public class DiscoveryVectorIndex {
 
     @Scheduled(fixedDelayString = "${skillhub.discovery.embedding.refresh-ms:5000}")
     public void refresh() {
+        if (settings == null) refreshLocked();
+        else settings.withModels(() -> { refreshLocked(); return null; });
+    }
+
+    private void refreshLocked() {
         queryCache.expire();
         try {
             if (!initialized) {
@@ -81,9 +97,9 @@ public class DiscoveryVectorIndex {
                         + "embedding vector NOT NULL, PRIMARY KEY (generation,skill_id))");
                 initialized = true;
             }
-            ready = Boolean.TRUE.equals(transaction.execute(status -> refreshBatch()));
+            readyGeneration = Boolean.TRUE.equals(transaction.execute(status -> refreshBatch())) ? generation() : null;
         } catch (DataAccessException | DiscoveryUnavailableException e) {
-            ready = false;
+            readyGeneration = null;
             log.warn("Discovery vector index refresh unavailable");
         }
     }

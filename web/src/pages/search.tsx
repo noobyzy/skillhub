@@ -20,7 +20,8 @@ import { Button } from '@/shared/ui/button'
 
 const PAGE_SIZE = 12
 interface MarketFilters { q: string; namespace: string; source: SkillSource; label: string; sort: string; starredOnly: boolean }
-interface DiscoverySubmission { task: string; namespace: string; source: SkillSource; scope: string; run: number }
+type TaskMethod = 'direct' | 'auto' | 'manual'
+interface DiscoverySubmission { method: TaskMethod; task: string; namespace: string; source: SkillSource; scope: string; run: number }
 
 function filterStarredSkills(skills: SkillSummary[], query: string, namespace: string): SkillSummary[] {
   const normalizedQuery = query.trim().toLowerCase()
@@ -65,6 +66,8 @@ export function SearchPage() {
   const sort = searchParams.sort || 'newest'
   const starredOnly = searchParams.starredOnly ?? false
   const [taskMode, setTaskMode] = useState(false)
+  const [method, setMethod] = useState<TaskMethod>('direct')
+  const [taskDrafts, setTaskDrafts] = useState({ direct: '', auto: '', manual: '' })
   const discoveryAvailable = discoveryEnabled && !starredOnly && !selectedLabel
   const taskSearchActive = discoveryAvailable && taskMode
   const source = searchParams.source ?? (taskSearchActive || namespace ? 'all' : 'platform')
@@ -121,13 +124,21 @@ export function SearchPage() {
     setQueryInput(text)
     startTransition(() => applyFilters({ ...current, q: parsed.query, namespace: parsed.namespace, source: searchParams.source ?? (parsed.namespace ? 'all' : 'platform') }, true))
   }
-  const draft = queryInput.trim()
-  const draftNamespace = taskSearchActive ? parseNamespaceSearchInput(draft).namespace : ''
+  useEffect(() => {
+    setTaskDrafts({ direct: '', auto: '', manual: '' })
+    setDiscovery(undefined)
+  }, [viewer])
+  const taskInput = taskDrafts[method]
+  const draft = taskInput.trim()
+  const draftNamespace = taskSearchActive ? parseNamespaceSearchInput(draft.replace(/[\r\n]/g, ' ')).namespace : ''
   const task = draftNamespace ? draft.slice(draftNamespace.length + 1).trim() : draft
-  const canDiscover = taskSearchActive && !isAuthLoading && isAuthenticated && !!task && [...task].length <= 1000
+  const stepCount = task.split(/\r\n?|\n/).filter(line => line.trim()).length
+  const taskLength = [...task].length
+  const validSteps = method !== 'manual' || (stepCount >= 2 && stepCount <= 8)
+  const canDiscover = taskSearchActive && !isAuthLoading && isAuthenticated && !!task && taskLength <= 1000 && validSteps
   const handleDiscovery = () => {
     if (!canDiscover) return
-    setDiscovery({ task, namespace: draftNamespace || namespace,
+    setDiscovery({ method, task, namespace: draftNamespace || namespace,
       source, scope: discoveryScope, run: ++discoveryRun.current })
   }
   const handleSourceChange = (value: SkillSource) => applyFilters({ ...current, source: value })
@@ -162,8 +173,11 @@ export function SearchPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <MarketSearchControls query={queryInput} onQueryChange={setQueryInput} onSearch={taskSearchActive ? handleDiscovery : handleSearch}
+      <MarketSearchControls query={taskSearchActive ? taskInput : queryInput}
+        onQueryChange={taskSearchActive ? value => setTaskDrafts(previous => ({ ...previous, [method]: value })) : setQueryInput} onSearch={taskSearchActive ? handleDiscovery : handleSearch}
         discovery={discoveryAvailable ? { active: taskSearchActive, signedIn: isAuthenticated, authLoading: isAuthLoading,
+          method, taskLength, stepCount,
+          onMethod: value => { setMethod(value); setDiscovery(undefined) },
           disabled: !canDiscover, submitRef: discoveryTrigger, onSignIn: handleSignIn,
           onModeChange: active => { setTaskMode(active); setDiscovery(undefined) } } : undefined}
         source={source} onSourceChange={handleSourceChange} labels={labels ?? []} selectedLabel={selectedLabel}
@@ -171,7 +185,7 @@ export function SearchPage() {
         starredOnly={starredOnly} onStarredToggle={handleStarredToggle} sort={sort} onSortChange={value => applyFilters({ ...current, sort: value })}
         namespace={namespace} onNamespaceClear={() => applyFilters({ ...current, namespace: '', source: searchParams.source ?? 'platform' })}
         resultCount={resultCount} isUpdating={isUpdatingResults}>
-        {activeDiscovery && <TaskDiscovery key={activeDiscovery.run} task={activeDiscovery.task} run={activeDiscovery.run}
+        {activeDiscovery && <TaskDiscovery key={activeDiscovery.run} method={activeDiscovery.method} task={activeDiscovery.task} run={activeDiscovery.run}
           viewer={viewer} signedIn={isAuthenticated} locale={language} source={activeDiscovery.source} namespace={activeDiscovery.namespace}
           onDismiss={() => { setDiscovery(undefined); discoveryTrigger.current?.focus() }} />}
       </MarketSearchControls>

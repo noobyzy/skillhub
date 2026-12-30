@@ -20,3 +20,7 @@ People describe outcomes in Chinese or English while marketplace metadata may us
 ## Impact
 
 Affects the search and app modules, route and token policy, OpenAPI and generated web types, the market page, DSH host/client/history, and the CLI client and command. Selecting vector mode also affects indexing, deployment configuration and the data sent to the configured model. Ordinary search and existing installs retain their contracts.
+
+## Extension for workflows and model administration
+
+A single long query can bury a required action. Let the reader choose direct search, automatic planning or an explicit list of tasks. Let super administrators maintain independent inference providers on the home page.

@@ -11,50 +11,66 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse.BodyHandlers;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
+import okhttp3.Dns;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
 
 /**
- * OpenAI transport for the discovery providers: no redirects, bounded response bodies and explicit
- * timeouts. Connection reuse and pooling stay in the JDK client.
+ * Bound the whole response (including slow bodies), disable redirects and validate
+ * every address used by the actual connection, without a second DNS lookup.
  */
 final class DiscoveryHttpClient implements com.openai.core.http.HttpClient {
-    private final HttpClient http;
-    private final Duration requestTimeout;
+    private final OkHttpClient http;
     private final long maxResponseBytes;
 
-    DiscoveryHttpClient(Duration connectTimeout, Duration requestTimeout, long maxResponseBytes) {
-        this.http = HttpClient.newBuilder()
-                .connectTimeout(connectTimeout)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build();
-        this.requestTimeout = requestTimeout;
-        this.maxResponseBytes = maxResponseBytes;
+    DiscoveryHttpClient(Duration connect, Duration timeout, long maxBytes, boolean trusted) {
+        this.http = new OkHttpClient.Builder().connectTimeout(connect).callTimeout(timeout)
+                .readTimeout(timeout).writeTimeout(timeout).followRedirects(false).followSslRedirects(false)
+                .proxy(java.net.Proxy.NO_PROXY).retryOnConnectionFailure(false)
+                .dns(trusted ? Dns.SYSTEM : DiscoveryHttpClient::publicAddresses).build();
+        this.maxResponseBytes = maxBytes;
+    }
+
+    static List<InetAddress> publicAddresses(String host) throws UnknownHostException {
+        var addresses = Dns.SYSTEM.lookup(host);
+        for (InetAddress a : addresses) {
+            byte[] ip = a.getAddress();
+            int x = ip[0] & 255;
+            int y = ip[1] & 255;
+            if (a.isAnyLocalAddress() || a.isLoopbackAddress() || a.isSiteLocalAddress()
+                    || a.isLinkLocalAddress() || a.isMulticastAddress()
+                    || (ip.length == 16 && ((x & 0xe0) != 0x20 || (x == 32 && y == 2)))
+                    || (ip.length == 4 && (x == 0 || x >= 224 || (x == 100 && y >= 64 && y <= 127)
+                        || (x == 198 && (y == 18 || y == 19)) || (x == 192 && y == 0)
+                        || a.getHostAddress().equals("168.63.129.16")))) {
+                throw new UnknownHostException("Untrusted discovery endpoint");
+            }
+        }
+        return addresses;
     }
 
     @Override
     public HttpResponse execute(com.openai.core.http.HttpRequest request, RequestOptions options) {
         try {
-            var builder = HttpRequest.newBuilder(uri(request)).timeout(requestTimeout);
+            var builder = new Request.Builder().url(uri(request).toString());
             for (String name : request.headers().names()) {
-                for (String value : request.headers().values(name)) {
-                    builder.header(name, value);
-                }
+                for (String value : request.headers().values(name)) builder.addHeader(name, value);
             }
             byte[] body = body(request.body());
-            builder.method(method(request.method()),
-                    body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofByteArray(body));
-            var response = http.send(builder.build(), BodyHandlers.ofInputStream());
-            return new Response(response.statusCode(), headers(response), bounded(response.body()));
+            builder.method(method(request.method()), body == null ? null : RequestBody.create(body, okhttp3.MediaType.get("application/json")));
+            var response = http.newCall(builder.build()).execute();
+            var headers = Headers.builder();
+            response.headers().toMultimap().forEach(headers::put);
+            return new Response(response.code(), headers.build(), bounded(response.body().byteStream()));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while calling the discovery provider", e);
         }
     }
 
@@ -65,7 +81,7 @@ final class DiscoveryHttpClient implements com.openai.core.http.HttpClient {
 
     @Override
     public void close() {
-        // The JDK client is shared for the lifetime of the application bean.
+        http.connectionPool().evictAll();
     }
 
     private static URI uri(com.openai.core.http.HttpRequest request) {
@@ -103,12 +119,6 @@ final class DiscoveryHttpClient implements com.openai.core.http.HttpClient {
             body.writeTo(out);
             return out.toByteArray();
         }
-    }
-
-    private static Headers headers(java.net.http.HttpResponse<?> response) {
-        var builder = Headers.builder();
-        response.headers().map().forEach((name, values) -> builder.put(name, values));
-        return builder.build();
     }
 
     private InputStream bounded(InputStream stream) {

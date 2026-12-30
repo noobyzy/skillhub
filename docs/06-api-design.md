@@ -439,6 +439,10 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 `data.items` 按本页连续 `rank` 排列，包含 `namespace`、`slug`、`latestVersion`、`displayName`、`summary`、`source`、`matchType`、`fitReason`。仅返回当前可见且可下载的已发布版本。无匹配返回 200 和空数组。如果 `data.nextCursor` 存在，仍可用同样的任务、身份和查询选项续查，即使本页为空。同一进程按账号、任务和向量代际短暂复用查询向量，翻页仍按实时权限和最新可用版本重新检索。筛选模型或候选顺序变化后，旧游标返回 400，请重新搜索。服务端需设置 `SKILLHUB_DISCOVERY_ENABLED=true` 才能启用该接口；构建 Web 市场任务模式时还需使用 `VITE_SKILLHUB_DISCOVERY_ENABLED=true` 开启按任务查找入口。
 
+可选字段 `mode` 默认为 `direct`，保留原流程。`auto` 由 LLM 将任务拆解成 1–8 个步骤，`manual` 使用 `task` 中的 2–8 个非空行，每行一步。后两种模式依赖向量与模型筛选，使用按步骤均衡的候选列表。响应的 `data.steps` 返回步骤文本数组，各结果的 `stepIds` 是从 1 开始的步骤编号数组。续查必须沿用模式、任务、身份和过滤条件。过期后若计划或候选有变化，请从第一页重新搜索。
+
+超级管理员可通过 `GET /api/v1/admin/discovery-models` 读取 `embedding`、`llm` 和 `indexReady`。`PUT /api/v1/admin/discovery-models/{kind}` 独立保存其中一种模型，kind 为 embedding 或 llm。提交当前 `revision`、`url`、`model`、`maxConcurrency`、`timeoutSeconds` 和可选只写字段 `key`。仅在地址不变时可省略密钥。提交当前 revision 和 `reset: true` 可恢复该模型的部署默认值。响应不缓存，只暴露密钥配置状态。需会话 CSRF 保护。部署和索引切换见[模型设置](skill-cards.md#首页模型设置)。
+
 普通配置使用词法召回，无需安装 pgvector。验证环境可设置 `skillhub.discovery.mode=vector`，并在 PostgreSQL 安装与主版本匹配的 pgvector 扩展文件。应用数据库用户需要初始化 `vector` 扩展和 `skill_discovery_embedding` 表的权限。两路召回均在用户可见范围内检索，各取最多 `topK` 条，合并去重后保留前 `topK` 条。
 
 向量配置使用 `skillhub.discovery.embedding.` 前缀。`endpoint` 为完整的 `/v1/embeddings` 地址，`model` 默认为 `intfloat/multilingual-e5-base`，`dimensions` 默认为 768，`revision` 指定实际部署的权重修订，`threshold` 使用独立开发集选定的余弦相似度阈值。模型服务负责按 E5 约定截断至 512 个 token 并进行平均池化。应用为任务添加 `query: ` 前缀，为技能名称、slug、简介和关键词添加 `passage: ` 前缀，校验并归一化返回的向量。
@@ -457,9 +461,9 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 验证实例可开启 `skillhub.discovery.selector.enabled=true`，并配置 `skillhub.discovery.selector.model` 和
 `skillhub.discovery.selector.endpoint`（例如 `http://127.0.0.1:8081/v1/chat/completions`）。使用支持
 OpenAI Chat Completions 严格 JSON Schema 输出的指令模型。启用时需关闭交叉编码筛选。
-服务端每次请求按召回顺序取最多 20 个有权限的候选，向本机模型发送任务、候选标题、版本说明和最多 1000 字符的 `SKILL.md` 正文开头。
+服务端每次请求按召回顺序取最多 20 个有权限的候选，向所配置的模型发送任务、候选标题、版本说明和最多 1000 字符的 `SKILL.md` 正文开头。
 模型判断技能支持的动作、输入和交付物。`fitReason` 使用带本地化标签的文档原文片段，选出的技能再次核验资格后返回。
-精确坐标和 slug 直接查询。模型未选中技能时返回 200 空列表，超时或输出不符合约束时返回 503。
+单段任务精确坐标和 slug 直接查询。模型未选中技能时返回 200 空列表。无效引用会单独跳过，超时、响应不可解析或全部引用无效时返回 503。
 选择器与 embedding 通过 Spring AI 的 OpenAI 客户端调用；传输层禁止重定向并限制响应大小，`skillhub.discovery.embedding.endpoint` 需指向以 `/embeddings` 结尾的地址。
 Web、DSH 和 CLI 使用相同的接口和结果字段。该选项默认关闭。
 

@@ -11,11 +11,11 @@ import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * Stable query inputs for repeated reads on one discovery instance. Only the vectors are
- * cached. Each request still runs the live eligibility, ranking and projection queries.
+ * Stable query inputs for repeated reads on one discovery instance. The plan and vector
+ * caches have independent capacity and contain only derived query data. Each request still runs the live eligibility, ranking and projection queries.
  */
 final class DiscoveryQueryVectorCache {
-    private record Entry(long created, List<String> vectors, int characters) {}
+    private record Entry(long created, List<String> values, int characters) {}
 
     private final LinkedHashMap<String, Entry> entries = new LinkedHashMap<>();
     private final LongSupplier clock;
@@ -41,21 +41,21 @@ final class DiscoveryQueryVectorCache {
         synchronized (this) {
             expire();
             var cached = entries.get(key);
-            if (cached != null) return cached.vectors();
+            if (cached != null) return cached.values();
         }
         // Do not block unrelated searches while the model is running. If two first pages
-        // arrive together, both must use the first successfully published embedding.
-        var vectors = List.copyOf(load.get());
-        int size = vectors.stream().mapToInt(String::length).sum();
+        // arrive together, both must use the first successfully published inputs.
+        var values = List.copyOf(load.get());
+        int size = values.stream().mapToInt(String::length).sum();
         synchronized (this) {
             expire();
             var cached = entries.get(key);
-            if (cached != null) return cached.vectors();
-            if (size > maxCharacters || vectors.isEmpty()) return vectors;
-            entries.put(key, new Entry(clock.getAsLong(), vectors, size));
+            if (cached != null) return cached.values();
+            if (size > maxCharacters || values.isEmpty()) return values;
+            entries.put(key, new Entry(clock.getAsLong(), values, size));
             characters += size;
             while (entries.size() > maxEntries || characters > maxCharacters) evictOldest();
-            return vectors;
+            return values;
         }
     }
 

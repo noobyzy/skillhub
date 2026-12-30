@@ -11,12 +11,16 @@ final class DiscoveryOpenAi {
     private static final long MAX_RESPONSE_BYTES = 4L * 1024 * 1024;
 
     static OpenAIClient client(String baseUrl, String apiKey, Duration timeout) {
+        return client(baseUrl, apiKey, timeout, true);
+    }
+
+    static OpenAIClient client(String baseUrl, String apiKey, Duration timeout, boolean trusted) {
         ClientOptions options = ClientOptions.builder()
                 .baseUrl(baseUrl)
                 .apiKey(apiKey.isBlank() ? "discovery-local" : apiKey)
                 .timeout(timeout)
                 .maxRetries(0)
-                .httpClient(new DiscoveryHttpClient(CONNECT_TIMEOUT, timeout, MAX_RESPONSE_BYTES))
+                .httpClient(new DiscoveryHttpClient(CONNECT_TIMEOUT, timeout, MAX_RESPONSE_BYTES, trusted))
                 .build();
         return new OpenAIClientImpl(options);
     }

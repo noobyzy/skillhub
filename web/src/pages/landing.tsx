@@ -1,3 +1,4 @@
+import { DiscoveryModelDialog } from '@/features/search/discovery-model-dialog'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
@@ -363,6 +364,7 @@ function LandingIntroduction() {
 
   return (
     <>
+      {!settings.sections.hero.enabled && <div className={APP_FRAME_CLASS_NAME}><DiscoveryModelDialog /></div>}
       {settings.sections.hero.enabled && <main ref={heroView.ref} className={`[overflow-wrap:anywhere] relative z-10 w-full overflow-hidden py-16 scroll-fade-up${heroView.inView ? ' in-view' : ''} md:py-20`}>
         <div className="absolute inset-0 -z-10">
           <div className="absolute left-1/2 top-0 h-[400px] w-[900px] -translate-x-1/2 rounded-full bg-secondary blur-3xl" />
@@ -393,6 +395,7 @@ function LandingIntroduction() {
               >
                 {text('hero', 'secondaryActionLabel')} <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none" />
               </Link>}
+              <DiscoveryModelDialog />
             </div>
 
             {presentationItemVisible(settings, 'hero', 'highlights') && <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">

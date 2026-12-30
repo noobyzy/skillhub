@@ -23,6 +23,16 @@ class DiscoverySettingsTest(unittest.TestCase):
         self.assertEqual(proxy.count("proxy_pass https://model.example:8443/v1/"), 2)
         self.assertNotIn("/v1/v1/", proxy)
 
+    def test_homepage_configuration_requires_explicit_private_directory(self):
+        env, _ = render("https://api.example.org", "for-tests", "relay", settings_dir="/data/registry/providers")
+        self.assertEqual(env.count("_PROVIDER_URL=https://api.example.org/v1"), 2)
+        self.assertEqual(env.count("_PROVIDER_KEY=for-tests"), 2)
+        self.assertIn("SKILLHUB_DISCOVERY_SETTINGS_DIR=/data/registry/providers", env)
+        self.assertRegex(env, r"SKILLHUB_DISCOVERY_SETTINGS_KEY=[A-Za-z0-9+/]{43}=")
+        for path in ("relative/path", "/var/../tmp", "/root/a\nX=y"):
+            with self.assertRaises(ValueError):
+                render("https://api.example.org", "for-tests", "relay", settings_dir=path)
+
     def test_reranking_is_opt_in_with_a_separate_authenticated_route(self):
         orig, proxy = render("https://example.org", "upstream", "local")
         self.assertNotIn("RERANKER", orig)

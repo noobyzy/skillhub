@@ -70,7 +70,7 @@ When a language direction misses the lexical gate, validation deployments SHALL 
 - **WHEN** a validation instance enables the local recommendation model and the task does not exactly match a skill slug or coordinate
 - **THEN** the registry sends a bounded shortlist of currently eligible version descriptions and excerpts, with the complete task, to a model that evaluates the requested action, input and deliverable
 - **AND** a valid response may select zero, one or multiple distinct candidate IDs. The registry returns them in recall order with evidence from those versions after the final eligibility check
-- **AND** malformed output, a quote absent from its candidate or unavailable inference yields retryable 503. A valid empty selection yields 200 with an empty list
+- **AND** invalid quotes are discarded independently. Malformed envelopes, entirely invalid nonempty selections or unavailable inference yield retryable 503. A valid empty selection yields 200 with an empty list
 
 #### Scenario: Optional three-stage retrieval
 
@@ -128,3 +128,17 @@ Release SHALL require at least eight Hit@5 successes among ten held-out tasks in
 - **THEN** its raw provider generation must match, its two means must have the configured dimension, and its digest identifies a distinct index generation; queries and passages use the same script grouping and transformation
 - **AND** calibration export uses only current, published, download-ready public versions in publicly visible namespaces, and produces no artifact for a missing group or incomplete raw backfill
 - **AND** rollback to the original deployment uses its original means, threshold and index generation
+
+### Requirement: Explicit task strategies
+
+#### Scenario: Selecting a strategy
+- **WHEN** a reader omits mode or chooses direct
+- **THEN** the registry SHALL use the existing single-task pipeline without planning.
+- **WHEN** a reader chooses auto or manual
+- **THEN** only auto SHALL call the planner. Manual uses ordered nonempty lines. Each response SHALL identify all steps and the verified associations of visible results, including uncovered steps. A single invalid association cannot erase independent verified matches.
+
+### Requirement: Provider administration
+
+#### Scenario: Configuring models
+- **WHEN** a super administrator saves a provider on the homepage
+- **THEN** the registry SHALL persist its base URL, write-only key, model, concurrency and timeout independently of the other provider. Changed embedding spaces SHALL never mix. Ordinary users SHALL have no read or write access to settings.

@@ -54,3 +54,9 @@
 
 - [x] 10.1 Separate the candidate window, model batch and response limit. Verify continuation beyond rank 20, empty intermediate pages and stale cursors.
 - [x] 10.2 Expose continuation in the Web, DSH and CLI consumers while retaining installation confirmation and identity isolation.
+
+## Workflow extension
+
+- [x] Direct, automatic and manual requests with bounded caches, balanced ranking and evidence.
+- [x] Homepage administration with protected credentials, model generation isolation and separate inference limits.
+- [x] Generated contracts, localized grouped UI, browser and service integration checks.

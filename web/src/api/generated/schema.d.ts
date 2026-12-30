@@ -1109,6 +1109,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/discovery-models/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_5"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/suites/{suiteId}/versions/{versionId}/yank": {
         parameters: {
             query?: never;
@@ -11847,6 +11863,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/discovery-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/audit-logs": {
         parameters: {
             query?: never;
@@ -13572,6 +13604,44 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        DiscoveryModelUpdate: {
+            url?: string;
+            model?: string;
+            key?: string;
+            /** Format: int32 */
+            maxConcurrency?: number;
+            /** Format: int32 */
+            timeoutSeconds?: number;
+            revision: string;
+            reset?: boolean;
+        };
+        ApiResponseDiscoveryModelConfiguration: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["DiscoveryModelConfiguration"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        DiscoveryModelConfiguration: {
+            embedding: components["schemas"]["DiscoveryModelView"];
+            llm: components["schemas"]["DiscoveryModelView"];
+            indexReady: boolean;
+        };
+        DiscoveryModelView: {
+            url: string;
+            model: string;
+            /** Format: int32 */
+            maxConcurrency: number;
+            /** Format: int32 */
+            timeoutSeconds: number;
+            keyConfigured: boolean;
+            revision: string;
+            overridden: boolean;
+        };
         SkillSuiteReasonRequest: {
             reason: string;
         };
@@ -14598,6 +14668,11 @@ export interface components {
             topK: number;
             /** @description Continuation from the previous page for the same task and filters */
             cursor?: string;
+            /**
+             * @description Manual tasks contain 2 to 8 nonblank lines
+             * @enum {string}
+             */
+            mode?: "direct" | "auto" | "manual";
         };
         ApiResponseSkillDiscoveryResponse: {
             /** Format: int32 */
@@ -14622,11 +14697,13 @@ export interface components {
             /** @enum {string} */
             matchType: "exact" | "lexical" | "semantic" | "hybrid";
             fitReason: string;
+            stepIds?: number[];
         };
         SkillDiscoveryResponse: {
             items: components["schemas"]["SkillDiscoveryItem"][];
             /** @description Present while candidates remain, even when the current page is empty */
             nextCursor?: string;
+            steps?: string[];
         };
         OrganizationOidcLinkStartRequest: {
             publicHandle: string;
@@ -23703,6 +23780,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseGithubSyncAdmissionPolicyResponse"];
+                };
+            };
+        };
+    };
+    update_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "embedding" | "llm";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoveryModelUpdate"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDiscoveryModelConfiguration"];
                 };
             };
         };
@@ -41485,6 +41588,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseGithubDeepDiscoveryProgress"];
+                };
+            };
+        };
+    };
+    read: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseDiscoveryModelConfiguration"];
                 };
             };
         };

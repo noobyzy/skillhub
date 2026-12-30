@@ -1,12 +1,13 @@
 """Render the SkillHub loopback relay and application environment into a private directory."""
 import argparse
+import base64
 import os
 from pathlib import Path
 import re
 import secrets
 from urllib.parse import urlsplit
 
-def render(url, key, token, rerank=False):
+def render(url, key, token, rerank=False, settings_dir=None):
     gateway = urlsplit(url)
     if (gateway.scheme not in ('http', 'https') or gateway.path.rstrip('/') not in ('', '/v1')
             or not re.fullmatch(r'[a-zA-Z0-9.-]+(?::[0-9]+)?', gateway.netloc)
@@ -30,6 +31,15 @@ SKILLHUB_DISCOVERY_SELECTOR_MODEL=qwen3.8-flash
 SKILLHUB_DISCOVERY_SELECTOR_SECRET={token}
 SKILLHUB_DISCOVERY_FILTER_ENABLED=false
 """
+    if settings_dir is not None:
+        if not re.fullmatch(r"/[a-zA-Z0-9_/.-]+", settings_dir) or ".." in Path(settings_dir).parts:
+            raise ValueError("Use an absolute private settings path")
+        # Explicitly opt into direct, per-model credentials. Preserve this key when rotating the provider.
+        master = base64.b64encode(secrets.token_bytes(32)).decode()
+        env += f"SKILLHUB_DISCOVERY_SETTINGS_DIR={settings_dir}\nSKILLHUB_DISCOVERY_SETTINGS_KEY={master}\n"
+        for provider in ("EMBEDDING", "SELECTOR"):
+            env += f"SKILLHUB_DISCOVERY_{provider}_PROVIDER_URL={gateway.scheme}://{gateway.netloc}/v1\n"
+            env += f"SKILLHUB_DISCOVERY_{provider}_PROVIDER_KEY={key}\n"
     rerank_route = ""
     if rerank:
         env += f"""SKILLHUB_DISCOVERY_RERANKER_ENABLED=true
@@ -73,13 +83,14 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument("output", type=Path)
     parser.add_argument("--rerank", action="store_true", help="Rank the top 100 before selection")
+    parser.add_argument("--settings-dir", help="Enable encrypted, per-model homepage settings in an existing private directory")
     args = parser.parse_args()
     out = args.output
     out.mkdir(mode=0o700, exist_ok=True)
     if out.stat().st_mode & 0o077:
         raise SystemExit('Use a private output directory')
     env, relay = render(os.environ['LLM_API_URL'].strip(), os.environ['LLM_API_KEY'].strip(),
-                        secrets.token_hex(32), rerank=args.rerank)
+                        secrets.token_hex(32), rerank=args.rerank, settings_dir=args.settings_dir)
     for filename, content in [('discovery.env', env), ('relay.conf', relay)]:
         with (out / filename).open('x') as stream:
             stream.write(content)

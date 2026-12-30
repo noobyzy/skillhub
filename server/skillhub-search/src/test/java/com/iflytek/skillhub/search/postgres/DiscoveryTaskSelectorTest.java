@@ -200,4 +200,14 @@ class DiscoveryTaskSelectorTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    void malformedQuoteCannotDiscardIndependentValidEvidence() {
+        output.set("""
+                {"selections":[{"id":1,"evidence":"Merge duplicate customer records"},
+                                {"id":2,"evidence":"a paraphrase"}]}
+                """);
+        assertThat(selector.select("Clean", CANDIDATES)).containsExactly(
+                new DiscoveryTaskSelector.Selection(0, "Merge duplicate customer records"));
+    }
 }
