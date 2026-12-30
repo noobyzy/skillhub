@@ -25,6 +25,12 @@ export function DiscoveryEvaluation({ item }: { item: components['schemas']['Ski
     </summary>
     <div className="mt-1 space-y-2 border-l-2 border-primary/20 py-1 pl-3 leading-relaxed">
       {!!context.length && <p>{context.join(' · ')}</p>}
+      {!!evaluation.supportedOs?.length && <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted-foreground">{t('evaluation.systems')}</span>
+        {evaluation.supportedOs.map(system => <span key={system} className="rounded-md border border-border bg-secondary/60 px-2 py-0.5">
+          {t('search.advanced.systemNames.' + system)}
+        </span>)}
+      </div>}
       {!!position.length && <p>{t('evaluation.position')} · {position.join(' / ')}</p>}
       <dl className="flex flex-wrap gap-x-4 gap-y-1">
         {qualityFields.map(field => <div key={field} className="flex gap-1">

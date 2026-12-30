@@ -1,6 +1,6 @@
 # SkillHub 任务检索 API 调用指南
 
-**API v1 · 线上实测 2026-12-30 · Python 3**
+**API v1 · 版本实测 2026-12-30 · Python 3**
 
 向 `POST https://registry.example/api/v1/skills/discover` 发送自然语言任务。服务在当前账号有权读取、可下载的已发布技能中推荐匹配项。接口只推荐技能，不执行任务或自动安装软件。
 
@@ -10,7 +10,7 @@
 | 一个包含多个目标的任务 | `auto` 自动拆解 | 输入完整描述，服务规划 1 至 8 步 |
 | 已经列好的步骤 | `manual` 手动分步 | 把 2 至 8 个非空步骤放进同一个字符串，用换行分隔 |
 
-**阅读顺序**　先完成鉴权，再任选第 2 至 4 节的一段 Python 代码独立运行。第 5 至 6 节列出参数及全部 70 个筛选值，第 7 至 10 节介绍返回字段、续页、进度流和排错。
+**阅读顺序**　先完成鉴权，再任选第 2 至 4 节的一段 Python 代码独立运行。第 5 至 6 节列出参数及全部 76 个筛选值，第 7 至 10 节介绍返回字段、续页、进度流和排错。
 
 ## 1. 准备环境与身份
 
@@ -44,7 +44,7 @@ export REQUESTS_CA_BUNDLE=/path/to/skillhub.crt
 
 ### 同站点网页
 
-已登录的 SkillHub 页面可以使用会话 Cookie。POST 时附带 Cookie，并将 `XSRF-TOKEN` Cookie 的值放在 `X-XSRF-TOKEN` 请求头中。外部 Python 脚本使用上面的 Bearer 方式即可，不需要浏览器 Cookie。请求体为 UTF-8 JSON，`requests.post(..., json=payload)` 会设置 `Content-Type: application/json`。
+已登录的 SkillHub 页面可以使用会话 Cookie。POST 时附带 Cookie，并将 `XSRF-TOKEN` Cookie 的值放在 `X-XSRF-TOKEN` 请求头中。外部 Python 脚本使用上面的 Bearer 方式即可，不需要浏览器 Cookie。请勿用同一个带会话 Cookie 的客户端混合这两种鉴权方式。请求体为 UTF-8 JSON，`requests.post(..., json=payload)` 会设置 `Content-Type: application/json`。
 
 ### 为自动化程序单独签发只读令牌
 
@@ -62,7 +62,7 @@ export REQUESTS_CA_BUNDLE=/path/to/skillhub.crt
 
 ### 如何看待示例数据
 
-以下三组响应均来自本次部署的真实首屏请求，调用方可以读取成员技能。公开版保留了每页全部结果的结构、原始时间、版本、类型、分类、评价、步骤、分数与分配。空间名、技能标识、名称、描述、匹配原文和两个下载位置已匿名化，游标与请求 ID 已替换。示例中的 `example`、`skill-1`、对象路径和占位游标不能直接使用。用自己的令牌运行代码即可查看当前账号的真实返回。权限、候选库和模型变化都可能影响结果。
+以下三组响应均来自使用线上卡片快照的隔离验收环境，使用只读令牌实际请求首屏，调用方可以读取成员技能。公开版保留了每页全部结果的结构、原始时间、版本、类型、分类、评价、步骤、分数与分配。空间名、技能标识、名称、描述、匹配原文和两个下载位置已匿名化，游标与请求 ID 已替换。示例中的 `example`、`skill-1`、对象路径和占位游标不能直接使用。用自己的令牌运行代码即可查看当前账号的真实返回。权限、候选库和模型变化都可能影响结果。
 
 ## 2. 单段检索 · direct
 
@@ -95,7 +95,7 @@ result = response.json()
 print(json.dumps(result, ensure_ascii=False, indent=2))
 ```
 
-**线上实测 · HTTP 200**
+**版本实测 · HTTP 200**
 
 ```json
 {
@@ -127,6 +127,14 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "evaluation": {
           "ootb": "yes",
           "os": "universal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos",
+            "Android",
+            "ios",
+            "HarmonyOS"
+          ],
           "capabilities": [
             "金融",
             "数据分析"
@@ -150,7 +158,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "nextCursor": "<请使用自己响应中的游标>"
   },
-  "timestamp": "2026-12-30T06:28:08.387805614Z",
+  "timestamp": "2026-12-30T07:40:54.072370025Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
@@ -187,7 +195,7 @@ result = response.json()
 print(json.dumps(result, ensure_ascii=False, indent=2))
 ```
 
-**线上实测 · HTTP 200**
+**版本实测 · HTTP 200**
 
 ```json
 {
@@ -219,6 +227,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "evaluation": {
           "ootb": "yes",
           "os": "nonUniversal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos"
+          ],
           "capabilities": [
             "通用办公"
           ],
@@ -273,6 +286,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "evaluation": {
           "ootb": "yes",
           "os": "nonUniversal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos"
+          ],
           "capabilities": [
             "数据分析"
           ],
@@ -297,7 +315,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "stepMatches": [
           {
             "stepId": 2,
-            "score": 98,
+            "score": 95,
             "specialist": true,
             "fitReason": "<步骤依据已隐藏>"
           }
@@ -306,9 +324,9 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "nextCursor": "<请使用自己响应中的游标>",
     "steps": [
-      "读取销售表文件以获取原始数据",
-      "分析销售数据中的异常情况",
-      "根据分析结果生成PPT演示文稿"
+      "读取销售表文件并解析数据结构",
+      "检测销售数据中的异常值并进行原因分析",
+      "根据分析结果生成包含图表和结论的PPT文件"
     ],
     "recommendation": {
       "primary": [
@@ -323,7 +341,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
       ]
     }
   },
-  "timestamp": "2026-12-30T06:28:16.118763743Z",
+  "timestamp": "2026-12-30T07:41:08.170969401Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
@@ -332,7 +350,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 
 ## 4. 手动分步 · manual
 
-先提取 PDF 表格，再整理成 Excel。Python 字符串中的 `\n` 表示一次换行。两个步骤共同使用一个候选窗口、分页游标和结果列表。完整度使用 `in` 指定两个可接受等级。
+先提取 PDF 表格，再整理成 Excel。限定非通用技能，要求同时支持 Windows 和 Linux。Python 字符串中的 `\n` 表示一次换行。两个步骤共同使用一个候选窗口、分页游标和结果列表。完整度使用 `in` 指定两个可接受等级。
 
 ```python
 import json, os
@@ -345,7 +363,9 @@ payload = {
     "mode": "manual",
     "task": "提取 PDF 文档中的表格\n把表格整理成 Excel 文件",
     "filters": {
-        "quality": {"completeness": {"in": ["Average", "Good"]}}
+        "quality": {"completeness": {"in": ["Average", "Good"]}},
+        "os": "nonUniversal",
+        "supportedOs": ["win", "linux"]
     },
     "limit": 2,
     "locale": "zh-CN"
@@ -359,7 +379,7 @@ result = response.json()
 print(json.dumps(result, ensure_ascii=False, indent=2))
 ```
 
-**线上实测 · HTTP 200**
+**版本实测 · HTTP 200**
 
 ```json
 {
@@ -390,7 +410,12 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         ],
         "evaluation": {
           "ootb": "yes",
-          "os": "universal",
+          "os": "nonUniversal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos"
+          ],
           "capabilities": [
             "通用办公"
           ],
@@ -410,11 +435,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
           "obsUri": "obs://example-bucket/example/packages/version-1/bundle.zip"
         },
         "stepIds": [
-          1
+          2
         ],
         "stepMatches": [
           {
-            "stepId": 1,
+            "stepId": 2,
             "score": 95,
             "specialist": true,
             "fitReason": "<步骤依据已隐藏>"
@@ -424,7 +449,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
       {
         "namespace": "example",
         "slug": "skill-2",
-        "latestVersion": "0.0.1",
+        "latestVersion": "1.0.2",
         "displayName": "示例技能 2",
         "summary": "<平台简介已隐藏>",
         "source": "platform",
@@ -445,6 +470,11 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "evaluation": {
           "ootb": "yes",
           "os": "nonUniversal",
+          "supportedOs": [
+            "win",
+            "linux",
+            "macos"
+          ],
           "capabilities": [
             "通用办公"
           ],
@@ -460,7 +490,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         },
         "download": {
           "type": "api",
-          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/0.0.1/download?skillId=102",
+          "url": "https://registry.example/api/v1/skills/example/skill-2/versions/1.0.2/download?skillId=102",
           "obsUri": "obs://example-bucket/example/packages/version-2/bundle.zip"
         },
         "stepIds": [
@@ -469,7 +499,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
         "stepMatches": [
           {
             "stepId": 2,
-            "score": 98,
+            "score": 90,
             "specialist": true,
             "fitReason": "<步骤依据已隐藏>"
           }
@@ -483,21 +513,21 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
     ],
     "recommendation": {
       "primary": [
-        1,
-        2
+        0,
+        1
       ],
       "minimum": [
-        1,
-        2
+        0,
+        1
       ]
     }
   },
-  "timestamp": "2026-12-30T06:28:30.746302485Z",
+  "timestamp": "2026-12-30T07:41:19.813697827Z",
   "requestId": "<请求 ID 已隐藏>"
 }
 ```
 
-本次保留了两个输入步骤的顺序，首选分配和最少技能组合都是 `[1, 2]`。如果希望每个步骤各自获得前 3 条推荐，应分别发送两次 `direct` 请求，每次指定 `limit: 3`。
+本次首屏的两个候选都能处理第 2 步，都额外支持 macOS。`[0, 1]` 表示第 1 步暂未覆盖，第 2 步首选第一项。需要覆盖更多步骤时可续页。如果希望每个步骤各自获得前 3 条推荐，应分别发送两次 `direct` 请求，每次指定 `limit: 3`。
 
 ## 5. 请求字段
 
@@ -519,16 +549,27 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 
 ## 6. 筛选字典与组合
 
-当前共 11 个筛选字段、70 个选项。业务条件先限定召回范围，再进行排序与匹配。未标注的值无法满足相应条件。模型可能不推荐任何候选，因此符合筛选条件的市场数量可能多于任务推荐数量。
+当前共 12 个筛选字段、76 个选项。业务条件先限定召回范围，再进行排序与匹配。未标注的值无法满足相应条件。模型可能不推荐任何候选，因此符合筛选条件的市场数量可能多于任务推荐数量。
 
-### 6.1 开箱即用与系统 · 4 项
+### 6.1 开箱即用与系统 · 10 项
 
 | 字段 | 可选值 | 含义 |
 | --- | --- | --- |
 | `ootb` | `"yes"`、`"no"` | 无需或需要额外配置 URL、API 密钥或令牌等。使用原始卡片 `dependency.is_ootb`，管理员“已配置”标记单独保留 |
 | `os` | `"universal"`、`"nonUniversal"` | 六种系统全部支持，或只支持其中一部分 |
+| `supportedOs` | `"win"`、`"linux"`、`"macos"`、`"Android"`、`"ios"`、`"HarmonyOS"` | 可选字符串数组，仅当 `os` 为 `"nonUniversal"` 时允许。必须同时支持全部已选系统 |
 
-`os` 按去重后的 `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` 六个标识判定。列表缺失、为空或无法判读时返回 `null`，不命中这两个选项。请求只能传一个覆盖范围，不能传单个系统名或系统数组。
+| 界面名称 | Windows | Linux | macOS | Android | iOS | HarmonyOS |
+| --- | --- | --- | --- | --- | --- | --- |
+| 系统标识 | `win` | `linux` | `macos` | `Android` | `ios` | `HarmonyOS` |
+
+**先选范围，再选系统。** 省略这两个字段就不限制平台。只传 `{"os":"universal"}` 查全部六种系统都支持的技能，只传 `{"os":"nonUniversal"}` 查支持一到五种系统的技能。页面从“高级筛选”进入“环境与定位”，选择“非通用”后可勾选具体系统。
+
+`{"os":"nonUniversal","supportedOs":["win","linux"]}` 要求两个系统都支持。支持 Windows、Linux 和 macOS 的技能符合条件，只支持其中一个或支持全部六种的均不符合。输入顺序和重复项不影响匹配、查询标识及续页。更改系统集合需从首屏重新检索。
+
+**错误处理。** 标识区分大小写。遗漏非通用条件、传 `null`、空数组、单个字符串、无效标识或去重后选满六项均返回 HTTP 400，`msg` 指向 `filters.supportedOs` 并说明原因。若需全部六项，移除二级字段并改选 `universal`。有效条件无匹配时返回 HTTP 200 和空数组，仍需检查 `nextCursor`。
+
+**返回规则。** 无论请求是否指定系统，`data.items[].evaluation.supportedOs` 都列出推荐版本实际支持的全部系统，按上表顺序去重。版本卡片未标注、数组为空或含未知值时返回 `"os": null` 和 `"supportedOs": []`，不匹配任何明确的系统条件。
 
 ### 6.2 大类与专项能力 · 41 项
 
@@ -575,8 +616,9 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 ```json
 {
   "ootb": "yes",
-  "os": "universal",
-  "labels": ["code", "frontend"],
+  "os": "nonUniversal",
+  "supportedOs": ["win", "linux"],
+  "labels": ["knowledge-work", "code"],
   "capabilities": ["数据分析", "PPT"],
   "domain": ["偏专业", "高度专业"],
   "orientation": ["方法主导", "偏方法"],
@@ -611,7 +653,7 @@ print(json.dumps(result, ensure_ascii=False, indent=2))
 | `rank`、`matchType`、`fitReason` | 本页从 1 开始的序号，匹配方式 `exact` 精确、`lexical` 词法、`semantic` 语义、`hybrid` 融合，以及匹配理由 |
 | `metadata.name`、`metadata.description` | 该版本 SKILL.md 声明的原始名称和描述。原名可能与平台 slug 不同 |
 | `labels[]` | 大类项，含 `slug`、`type`、`displayName` |
-| `evaluation` | 该版本的 `ootb`、`os`、`capabilities`、`domain`、`orientation` 和 `quality`。质量响应直接给出各等级字符串 |
+| `evaluation` | 该版本的 `ootb`、`os`、`supportedOs`、`capabilities`、`domain`、`orientation` 和 `quality`。质量响应直接给出各等级字符串 |
 | `download.type`、`download.url` | `api` 和指向同一版本的 HTTPS 地址，可能带消歧用的 `skillId`。请原样使用返回地址 |
 | `download.obsUri` | 同一 ZIP 在对象存储中的位置。未开放位置展示、对象不存在、临时打包或无法确认持久化对象时为 `null` |
 | `stepIds[]` | 匹配的步骤编号，从 1 开始 |

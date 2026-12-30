@@ -37,6 +37,8 @@ describe('published discovery guide', () => {
     expect(result.code).toBe(0)
     expect(result.data.items.length).toBeGreaterThan(0)
     for (const item of result.data.items) {
+      expect(item.evaluation.supportedOs).toEqual(expect.any(Array))
+      if (mode === 'manual') expect(item.evaluation.supportedOs).toEqual(expect.arrayContaining(['win', 'linux']))
       expect(item.namespace).toBe('example')
       expect(item.download.obsUri).toMatch(/^obs:\/\/example-bucket\//)
     }

@@ -10,7 +10,7 @@ import { Button } from '@/shared/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-import { grades, toggle, withGrade, type Dimension, type GradeRule, type SkillFilters } from './skill-filters'
+import { grades, supportedSystems, toggle, toggleSystem, withGrade, withOperatingSystem, type Dimension, type GradeRule, type SkillFilters } from './skill-filters'
 
 type Props = { labels: LabelItem[]; value: SkillFilters; onChange: (filters: SkillFilters) => void }
 const axes = { domain: horizontal, orientation: vertical }
@@ -29,7 +29,7 @@ function Choice({ active, onClick, children, className }: {
 
 function count(value: SkillFilters) {
   const ability = (value.labels?.length ?? 0) + (value.capabilities?.length ?? 0)
-  const profile = Number(!!value.ootb) + Number(!!value.os) + (value.domain?.length ?? 0) + (value.orientation?.length ?? 0)
+  const profile = Number(!!value.ootb) + Number(!!value.os) + (value.supportedOs?.length ?? 0) + (value.domain?.length ?? 0) + (value.orientation?.length ?? 0)
   const quality = Object.keys(value.quality ?? {}).length
   return { ability, profile, quality, total: ability + profile + quality }
 }
@@ -88,10 +88,29 @@ function Profile({ value, onChange }: Omit<Props, 'labels'>) {
     <fieldset>
       <legend className="mb-2 text-sm font-semibold">{t('evaluation.systems')}</legend>
       <div className="flex flex-wrap gap-2">
+        <Choice active={!value.os} onClick={() => onChange(withOperatingSystem(value))}>{t('search.advanced.allSystems')}</Choice>
         {(['universal', 'nonUniversal'] as const).map(v => <Choice key={v} active={value.os === v}
-          onClick={() => onChange({ ...value, os: value.os === v ? undefined : v })}>{t('search.advanced.' + v)}</Choice>)}
+          onClick={() => onChange(withOperatingSystem(value, value.os === v ? undefined : v))}>{t('search.advanced.' + v)}</Choice>)}
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t('search.advanced.osHelp')}</p>
+      {value.os === 'nonUniversal' ? (
+        <fieldset className="mt-3 min-w-0 rounded-xl border border-border bg-secondary/35 px-3 pb-3 pt-1.5 sm:px-4">
+          <legend className="px-1 text-sm font-medium">{t('search.advanced.systemSelection')}</legend>
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">{t('search.advanced.systemRule')}</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {supportedSystems.map(system => {
+              const selected = !!value.supportedOs?.includes(system)
+              return <label key={system} className={cn(
+                'flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border bg-background px-2 py-2 text-[13px] transition-colors hover:border-primary/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring sm:px-3',
+                selected ? 'border-primary/45 bg-primary/5 font-medium' : 'border-border'
+              )}>
+                <input type="checkbox" className="size-4 shrink-0 cursor-pointer rounded accent-primary"
+                  checked={selected} onChange={() => onChange(toggleSystem(value, system))} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t('search.advanced.systemNames.' + system)}</span>
+              </label>
+            })}
+          </div>
+        </fieldset>
+      ) : <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{t('search.advanced.osHelp')}</p>}
     </fieldset>
     {(['domain', 'orientation'] as const).map(axis => <fieldset key={axis}>
       <legend className="mb-2 text-sm font-semibold">{t('evaluation.' + axis)}</legend>
@@ -139,6 +158,7 @@ export function AdvancedFilters({ value, labels, onChange }: Props) {
   const [draft, setDraft] = useState(value)
   const [revision, setRevision] = useState(0)
   const counts = count(draft)
+  const conflict = draft.supportedOs?.length === supportedSystems.length
   const applied = count(value).total
   const panel = 'min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6'
   return <Dialog open={open} onOpenChange={next => { if (next) setDraft(value); setOpen(next) }}>
@@ -175,9 +195,15 @@ export function AdvancedFilters({ value, labels, onChange }: Props) {
         </TabsContent>
       </Tabs>
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-3 sm:px-6 sm:py-4">
+        {conflict && <div role="alert" className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-secondary px-3 py-2 text-sm">
+          <span>{t('search.advanced.systemConflict')}</span>
+          <Button variant="outline" size="sm" onClick={() => setDraft(withOperatingSystem(draft, 'universal'))}>
+            {t('search.advanced.useUniversal')}
+          </Button>
+        </div>}
         <Button variant="ghost" size="sm" className="mr-auto" onClick={() => { setDraft({}); setRevision(n => n + 1) }}>{t('search.advanced.clear')}</Button>
         <DialogClose asChild><Button variant="outline" size="sm">{t('search.market.cancel')}</Button></DialogClose>
-        <Button size="sm" data-analytics-id="search.filters.apply" onClick={() => { onChange(draft); setOpen(false) }}>
+        <Button size="sm" data-analytics-id="search.filters.apply" disabled={conflict} onClick={() => { onChange(draft); setOpen(false) }}>
           {t('search.market.apply')}{!!counts.total && ' (' + counts.total + ')'}
         </Button>
       </div>
@@ -198,7 +224,8 @@ export function ActiveFilters({ value, labels, onChange }: Props) {
       { ...value, labels: toggle(value.labels, slug) }))}
     {value.capabilities?.map(name => chip('cap-' + name, name, { ...value, capabilities: toggle(value.capabilities, name) }))}
     {value.ootb && chip('ootb', t('evaluation.' + value.ootb), { ...value, ootb: undefined })}
-    {value.os && chip('os', t('search.advanced.' + value.os), { ...value, os: undefined })}
+    {value.os && chip('os', t('search.advanced.' + value.os), withOperatingSystem(value))}
+    {value.supportedOs?.map(system => chip('os-' + system, t('search.advanced.systemNames.' + system), toggleSystem(value, system)))}
     {(['domain', 'orientation'] as const).map(axis => value[axis]?.map(v => chip(axis + v, t('evaluation.' + axis) + ' · ' +
       t('evaluation.' + (axis === 'domain' ? 'horizontal.' : 'vertical.') + axes[axis].indexOf(v)),
       { ...value, [axis]: toggle<string>(value[axis], v) })))}
