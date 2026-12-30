@@ -185,6 +185,6 @@ namespace scope and explicitly requests GitHub content.
 
 ## 8 结构化筛选与任务检索
 
-市场关键词查询和三种任务模式共享 [筛选协议](./task-discovery-filters.md)。应用层根据可见大类和专项字典校验输入，向 `SearchQuery` 传递大类和 `SkillCardFilters`。`CardEligibility` 将条件加入 `appendEligibility`，在计数、分页、精确匹配、全文及向量召回、每步及摘要的候选上限之前生效。能力组使用加括号的并集，其他条件逐项取交集。权限条件始终独立。版本信号取自 `skill_version.parsed_metadata_json` 中的 `skillCard`，无需重建向量。
+市场关键词查询和三种任务模式共享 [筛选协议](./task-discovery-filters.md)。应用层根据可见大类和专项字典校验输入，向 `SearchQuery` 传递大类和 `SkillCardFilters`。`CardEligibility` 将条件加入 `appendEligibility`，在计数、分页、精确匹配、全文及向量召回、每步及摘要的候选上限之前生效。能力组和操作系统范围分别使用加括号的并集，具体系统仅在非通用分支内取交集。两个组和其余条件均需满足。权限条件始终独立。版本信号取自 `skill_version.parsed_metadata_json` 中的 `skillCard`，无需重建向量。
 
 选取结果后按命中的版本 ID 批量读声明信息和平台标签，存储适配器核对 ZIP 对象。返回前用同一组条件复查实时成员关系、可见性和最新可下载版本。推荐位置只累计通过复查的返回项。原始任务向量与规划只依赖输入、模型和读者，可以复用。候选排序缓存、游标和分步推荐历史绑定规范化条件与读者。前端的列表缓存、滚动恢复和任务请求也区分条件。

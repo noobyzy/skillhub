@@ -1,5 +1,6 @@
 package com.iflytek.skillhub.config;
 
+import com.iflytek.skillhub.search.SkillCardFilters;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.ArraySchema;
@@ -29,6 +30,26 @@ public class OpenApiConfig {
                 .servers(List.of(
                         new Server().url("http://localhost:8080").description("Local development")
                 ));
+    }
+
+    /** Requests accept the legacy scalar too. A result still has one coverage classification. */
+    @Bean
+    public OpenApiCustomizer searchCoverageSchema() {
+        return api -> {
+            if (api.getComponents() == null || api.getComponents().getSchemas() == null) return;
+            var filters = api.getComponents().getSchemas().get("SkillSearchFilters");
+            if (filters == null || filters.getProperties() == null) return;
+            var values = new ArraySchema();
+            values.setItems(new StringSchema()._enum(SkillCardFilters.COVERAGES));
+            values.setMinItems(1);
+            var legacy = new StringSchema()._enum(SkillCardFilters.COVERAGES).description("Legacy single selection");
+            var coverage = new ComposedSchema();
+            coverage.addOneOfItem(values);
+            coverage.addOneOfItem(legacy);
+            coverage.setDescription("Select either or both ranges. Omit for no restriction, including unclassified versions. Order and duplicates are ignored.");
+            coverage.setExample(SkillCardFilters.COVERAGES);
+            filters.addProperty("os", coverage);
+        };
     }
 
     @Bean

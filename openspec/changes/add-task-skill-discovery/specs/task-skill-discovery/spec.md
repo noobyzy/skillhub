@@ -185,12 +185,13 @@ The service SHALL apply caller constraints before recall and return a fixed vers
 - **WHEN** a package is temporary or storage location disclosure is disabled
 - **THEN** the version download API remains available with null obsUri
 
-#### Scenario: Systems required on a non-universal version
-- **WHEN** market or any task mode supplies `filters.os = nonUniversal` and `filters.supportedOs`
-- **THEN** before every recall cutoff and at the final version check the service SHALL require every selected system and exclude universal versions, without changing category and capability union semantics
-- **AND** the optional array SHALL accept one to five distinct values from `win`, `linux`, `macos`, `Android`, `ios`, `HarmonyOS`, canonicalizing duplicates and order for continuations
-- **AND** missing or incompatible parent selection, null, wrong type, empty, unknown or all six SHALL return HTTP 400 with the field path and reason
-- **AND** omitting the array SHALL preserve the existing coverage filter
+#### Scenario: Multiple operating system ranges
+- **WHEN** market or any task mode selects either or both ranges in `filters.os`
+- **THEN** the service SHALL take the union of the selected ranges before recall cutoffs, pagination and version rechecks, preserving all visibility, status and other filters on both branches
+- **AND** `supportedOs` SHALL require all selected systems on the nonUniversal branch while retaining all selected universal versions
+- **AND** omitting ranges SHALL include unclassified versions, while explicitly selecting both SHALL exclude them
+- **AND** both arrays SHALL normalize duplicates and order, treating legacy range strings as singletons for cache keys and continuations
+- **AND** null, empty, unknown or non-string items, missing nonUniversal for `supportedOs`, scalar `supportedOs` or all six distinct systems SHALL produce HTTP 400 identifying the field
 
 #### Scenario: Complete system declaration
 - **WHEN** the service returns a task result with or without system constraints

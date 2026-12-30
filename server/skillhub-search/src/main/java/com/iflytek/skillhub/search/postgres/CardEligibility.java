@@ -33,17 +33,27 @@ final class CardEligibility {
             sql.append(") ");
         }
         if (filters.ootb() != null) sql.append("AND ").append(CARD).append(" #>> '{dependency,is_ootb}' = :cardOotb ");
-        if (filters.os() != null) {
+        if (!filters.os().isEmpty()) {
             // Empty, malformed and unknown system lists qualify for neither branch.
             sql.append("AND jsonb_typeof(").append(SYSTEMS).append(") = 'array' AND ")
                     .append(SYSTEMS).append(" <@ to_jsonb(").append(REQUIRED).append(") AND jsonb_exists_any(")
                     .append(SYSTEMS).append(", ").append(REQUIRED).append(") AND ");
-            if ("nonUniversal".equals(filters.os())) sql.append("NOT ");
-            sql.append("jsonb_exists_all(").append(SYSTEMS).append(", ").append(REQUIRED).append(") ");
-            if (!filters.supportedOs().isEmpty()) {
-                sql.append("AND jsonb_exists_all(").append(SYSTEMS)
-                        .append(", string_to_array(:cardSupportedOs, ',')) ");
+            // Keep both alternatives inside the common visibility, status and card constraints.
+            boolean universal = filters.os().contains("universal");
+            boolean limited = filters.os().contains("nonUniversal");
+            String fullCoverage = "jsonb_exists_all(" + SYSTEMS + ", " + REQUIRED + ")";
+            sql.append("(");
+            if (universal) sql.append(fullCoverage);
+            if (universal && limited) sql.append(" OR ");
+            if (limited) {
+                sql.append("(NOT ").append(fullCoverage);
+                if (!filters.supportedOs().isEmpty()) {
+                    sql.append(" AND jsonb_exists_all(").append(SYSTEMS)
+                            .append(", string_to_array(:cardSupportedOs, ','))");
+                }
+                sql.append(")");
             }
+            sql.append(") ");
         }
         if (!filters.domain().isEmpty()) sql.append("AND ").append(CARD)
                 .append(" #>> '{capability,methodology,domain_specificity,score}' IN :cardDomain ");

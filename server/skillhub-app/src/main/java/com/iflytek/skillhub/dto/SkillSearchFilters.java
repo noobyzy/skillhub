@@ -18,9 +18,9 @@ public record SkillSearchFilters(
         @ArraySchema(minItems = 1, schema = @Schema(description = "Visible label slug")) List<String> labels,
         @ArraySchema(minItems = 1, schema = @Schema(description = "Exact capability dictionary name")) List<String> capabilities,
         @Schema(allowableValues = {"yes", "no"}) String ootb,
-        @Schema(allowableValues = {"universal", "nonUniversal"}) String os,
+        List<String> os,
         @ArraySchema(minItems = 1, arraySchema = @Schema(
-                description = "Only with os=nonUniversal. Require ALL selected systems. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.",
+                description = "Only when os includes nonUniversal. Require ALL selected systems on that branch. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.",
                 example = "[\"win\",\"linux\"]"),
                 schema = @Schema(allowableValues = {"win", "linux", "macos", "Android", "ios", "HarmonyOS"}))
         List<String> supportedOs,
@@ -45,7 +45,7 @@ public record SkillSearchFilters(
     }
 
     public static final SkillSearchFilters EMPTY =
-            new SkillSearchFilters(List.of(), List.of(), null, null, List.of(), List.of(), List.of(), null);
+            new SkillSearchFilters(List.of(), List.of(), null, List.of(), List.of(), List.of(), List.of(), null);
 
     public SkillCardFilters cardFilters() {
         Map<String, List<String>> grades = new LinkedHashMap<>();
@@ -69,7 +69,7 @@ public record SkillSearchFilters(
             quality = new Quality(rule(q, "safety"), rule(q, "completeness"), rule(q, "actionability"),
                     rule(q, "maintainability"), rule(q, "cost_awareness"));
         }
-        String os = choice(node.get("os"), "filters.os", List.of("universal", "nonUniversal"));
+        List<String> os = coverage(node.get("os"));
         return new SkillSearchFilters(
                 values(node.get("labels"), "filters.labels", null),
                 values(node.get("capabilities"), "filters.capabilities", null),
@@ -79,9 +79,16 @@ public record SkillSearchFilters(
                 values(node.get("orientation"), "filters.orientation", ORIENTATIONS), quality);
     }
 
-    private static List<String> supportedSystems(JsonNode node, String os) {
+    private static List<String> coverage(JsonNode node) {
         if (node == null) return List.of();
-        if (!"nonUniversal".equals(os)) throw new DomainBadRequestException("error.discovery.systems.branch");
+        if (node.isTextual()) return List.of(choice(node, "filters.os", COVERAGES));
+        var selected = values(node, "filters.os", COVERAGES);
+        return COVERAGES.stream().filter(selected::contains).toList();
+    }
+
+    private static List<String> supportedSystems(JsonNode node, List<String> os) {
+        if (node == null) return List.of();
+        if (!os.contains("nonUniversal")) throw new DomainBadRequestException("error.discovery.systems.branch");
         if (!node.isArray() || node.isEmpty()) throw new DomainBadRequestException("error.discovery.systems.array");
         var selected = new java.util.HashSet<String>();
         for (var value : node) {

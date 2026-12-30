@@ -45,8 +45,8 @@ if ($result.data.nextCursor) {
 | `labels` | 大类 slug 数组，例如 `["code","frontend"]` | 与专项能力合并，任意命中即可 |
 | `capabilities` | 专项名称数组，例如 `["数据分析","PPT"]` | 选专项不会自动包括整个大类 |
 | `ootb` | `yes`、`no` | 读取原始 `dependency.is_ootb`，人工“已配置”标记独立保留 |
-| `os` | `universal`、`nonUniversal` | 覆盖 win、linux、macos、Android、ios、HarmonyOS 全部六项为通用。仅覆盖一部分为非通用。缺失、空或无法判读的列表不匹配任一项 |
-| `supportedOs` | `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` | 仅限 `os=nonUniversal`。可选的非空数组，须同时支持全部所选系统 |
+| `os` | `["universal"]`、`["nonUniversal"]` 或同时选择两项 | 两个范围取并集，明确选择仅命中有效标注。保留旧字符串写法 |
+| `supportedOs` | `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` | 仅在 `os` 包含 `nonUniversal` 时可用。非通用技能须同时支持全部所选系统 |
 | `domain` | 高度通用、偏通用、均衡、偏专业、高度专业的数组 | 同一轴内任意命中 |
 | `orientation` | 方法主导、偏方法、均衡、偏知识、知识主导的数组 | 与领域专属性同时满足 |
 | `quality` | `safety`、`completeness`、`actionability`、`maintainability`、`cost_awareness` | 每项独立选择，所有指定维度同时满足 |
@@ -89,10 +89,10 @@ if ($result.data.nextCursor) {
 市场 `GET /api/web/skills` 接收相同对象的 JSON 字符串作为 `filters` 查询参数。用标准 URL 编码一次。仍支持原有的多个 `label` 参数，与新对象中的大类和专项取并集。分页、排序与命名空间参数沿用原接口。
 
 
-## 非通用技能的系统交集
+## 系统范围与具体系统
 
-`{"os":"nonUniversal","supportedOs":["win","linux"]}` 匹配同时支持 Windows 和 Linux 的非通用技能。省略二级字段仍匹配全部非通用技能。系统条件与能力组、开箱即用、两条定位轴和各质量维度同时生效，能力组内部保留并集语义。
+`{"os":["universal","nonUniversal"],"supportedOs":["win","linux"]}` 同时匹配通用技能，以及支持 Windows 和 Linux 的非通用技能。两个分支共用权限、版本、能力组、开箱即用、定位和质量限制。省略范围还包含系统未标注、空或无法判读的版本。明确双选仅包含有效标注。选择“全部”清空两个字段。
 
-系统标识严格区分大小写，按 `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS` 的顺序规范化并去重。未选择非通用、非数组、空数组、无效标识或去重后全选六项均返回 HTTP 400，提示 `filters.supportedOs` 和原因。查询全部六项应使用 `{"os":"universal"}`。更改系统集合后旧游标失效。
+旧字符串等于对应的单元素数组，两个数组均按固定顺序去重。顺序及重复值不影响续页，增减任一集合需要重新检索。空数组、null、非法标识、非字符串元素均返回 HTTP 400。`supportedOs` 仅允许数组，去重后须含 1 至 5 项，选满六项应改选 `["universal"]` 并省略二级字段。合法零命中时返回 HTTP 200。
 
-`evaluation.supportedOs` 始终返回命中版本的全部有效系统。缺失、空或无效标注返回 `[]` 且 `os` 为 `null`，不会匹配任何明确系统条件。
+`evaluation.os` 仍为单个分类字符串或 null。`evaluation.supportedOs` 始终返回命中版本的完整系统列表，顺序为 `win`、`linux`、`macos`、`Android`、`ios`、`HarmonyOS`。缺失、空或无效标注返回 `[]` 且 `os` 为 `null`。

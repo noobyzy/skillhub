@@ -56,8 +56,8 @@ public class SkillSearchController extends BaseApiController {
             @RequestParam(required = false) String source,
             @RequestParam(name = "label", required = false) java.util.List<String> labels,
             @Parameter(description = "URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover. "
-                    + "supportedOs requires nonUniversal and matches all selected systems.",
-                    example = "{\"os\":\"nonUniversal\",\"supportedOs\":[\"win\",\"linux\"]}")
+                    + "os accepts either or both ranges. supportedOs applies only to the nonUniversal branch.",
+                    example = "{\"os\":[\"universal\",\"nonUniversal\"],\"supportedOs\":[\"win\",\"linux\"]}")
             @RequestParam(required = false) String filters,
             @Parameter(description = "Optional response expansions. Supported value: labels")
             @RequestParam(name = "include", required = false) List<String> include,

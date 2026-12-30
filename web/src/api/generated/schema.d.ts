@@ -14694,10 +14694,16 @@ export interface components {
             capabilities?: string[];
             /** @enum {string} */
             ootb?: "yes" | "no";
-            /** @enum {string} */
-            os?: "universal" | "nonUniversal";
             /**
-             * @description Only with os=nonUniversal. Require ALL selected systems. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.
+             * @description Select either or both ranges. Omit for no restriction, including unclassified versions. Order and duplicates are ignored.
+             * @example [
+             *       "universal",
+             *       "nonUniversal"
+             *     ]
+             */
+            os?: ("universal" | "nonUniversal")[] | ("universal" | "nonUniversal");
+            /**
+             * @description Only when os includes nonUniversal. Require ALL selected systems on that branch. HTTP 400 for null, empty, unknown or all six. Duplicates are ignored.
              * @example [
              *       "win",
              *       "linux"
@@ -34597,9 +34603,12 @@ export interface operations {
                 source?: "all" | "platform" | "github";
                 label?: string[];
                 /**
-                 * @description URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover. supportedOs requires nonUniversal and matches all selected systems.
+                 * @description URL-encoded JSON using the same optional filters as POST /api/v1/skills/discover. os accepts either or both ranges. supportedOs applies only to the nonUniversal branch.
                  * @example {
-                 *       "os": "nonUniversal",
+                 *       "os": [
+                 *         "universal",
+                 *         "nonUniversal"
+                 *       ],
                  *       "supportedOs": [
                  *         "win",
                  *         "linux"

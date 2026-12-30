@@ -31,6 +31,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -135,7 +136,7 @@ class SkillSearchSourcePostgresTest {
         em.createNativeQuery("INSERT INTO label_definition(slug,type) VALUES ('filter-test','RECOMMENDED')").executeUpdate();
         em.createNativeQuery("INSERT INTO skill_label(skill_id,label_id) SELECT :id,id FROM label_definition WHERE slug='filter-test'")
                 .setParameter("id", platform.getId()).executeUpdate();
-        var filters = new SkillCardFilters("yes", "nonUniversal", List.of("linux"), List.of("数据分析"), List.of("偏通用"),
+        var filters = new SkillCardFilters("yes", List.of("nonUniversal"), List.of("linux"), List.of("数据分析"), List.of("偏通用"),
                 List.of("偏方法"), java.util.Map.of("safety", List.of("Average", "Good")));
         var reader = new SearchVisibilityScope("source-owner", Set.of(), Set.of(), false);
         var mixed = new SearchQuery("shared", team.getId(), reader, "newest", 0, 1,
@@ -165,13 +166,14 @@ class SkillSearchSourcePostgresTest {
         publish(github, metadata.formatted("[\"linux\"]"));
         var both = fixture("both", false, SkillVisibility.PUBLIC, false);
         var pair = publish(both, metadata.formatted("[\"linux\",\"win\",\"macos\"]"));
-        publish(fixture("every", false, SkillVisibility.PUBLIC, false),
+        var every = fixture("every", false, SkillVisibility.PUBLIC, false);
+        publish(every,
                 metadata.formatted("[\"win\",\"linux\",\"macos\",\"Android\",\"ios\",\"HarmonyOS\"]"));
         publish(fixture("missing", false, SkillVisibility.PUBLIC, false), "{}");
         publish(fixture("broken", false, SkillVisibility.PUBLIC, false),
                 metadata.formatted("[\"linux\",\"win\",\"unknown\"]"));
         var restricted = publish(internal, metadata.formatted("[\"linux\",\"win\"]"));
-        var filters = new SkillCardFilters(null, "nonUniversal", List.of("win", "linux"), List.of(), List.of(),
+        var filters = new SkillCardFilters(null, List.of("nonUniversal"), List.of("win", "linux"), List.of(), List.of(),
                 List.of(), java.util.Map.of());
         var search = new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "relevance", 0, 1,
                 List.of(), true, SkillSearchSource.ALL, filters);
@@ -179,6 +181,32 @@ class SkillSearchSourcePostgresTest {
         assertThat(query.search(search).total()).isOne();
         assertThat(query.discover(search, 1, null).hits()).extracting(h -> h.versionId()).containsExactly(pair.getId());
         assertThat(query.eligibleVersions(search, List.of(pair.getId(), restricted.getId()))).containsExactly(pair.getId());
+        var ranges = new SkillCardFilters(null, SkillCardFilters.COVERAGES, List.of("win", "linux"),
+                List.of(), List.of(), List.of(), java.util.Map.of());
+        var union = new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "newest", 0, 10,
+                List.of(), true, SkillSearchSource.ALL, ranges);
+        assertThat(query.search(union).skillIds()).containsExactlyInAnyOrder(both.getId(), every.getId());
+        assertThat(query.search(union).total()).isEqualTo(2);
+        assertThat(query.discover(union, 10, null).hits()).extracting(h -> h.versionId())
+                .containsExactlyInAnyOrder(pair.getId(), every.getLatestVersionId());
+        var page = new SearchQuery("shared", team.getId(), new SearchVisibilityScope("source-owner", Set.of(), Set.of(), false),
+                "newest", 0, 1, List.of(), true, SkillSearchSource.ALL, ranges);
+        var otherReader = new SearchQuery("shared", team.getId(), new SearchVisibilityScope("second-reader", Set.of(), Set.of(), false),
+                "newest", 0, 1, List.of(), true, SkillSearchSource.ALL, ranges);
+        String cursor = query.discover(page, 10, null).nextCursor();
+        assertThat(cursor).isNotNull();
+        assertThatThrownBy(() -> query.discover(otherReader, 10, cursor))
+                .isInstanceOf(com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException.class);
+        assertThat(query.discover(page, 10, cursor).hits()).hasSize(1);
+        var marked = new SkillCardFilters(null, SkillCardFilters.COVERAGES, List.of(),
+                List.of(), List.of(), List.of(), java.util.Map.of());
+        assertThat(query.search(new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "newest",
+                0, 10, List.of(), true, SkillSearchSource.ALL, marked)).skillIds())
+                .containsExactlyInAnyOrder(platform.getId(), github.getId(), both.getId(), every.getId());
+        var additional = new SkillCardFilters("yes", SkillCardFilters.COVERAGES, List.of("win"),
+                List.of(), List.of(), List.of(), java.util.Map.of());
+        assertThat(query.search(new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "newest",
+                0, 10, List.of(), true, SkillSearchSource.ALL, additional)).total()).isZero();
         em.persist(new UserAccount("member", "Member", null, null));
         var membership = new NamespaceMember(team.getId(), "member", NamespaceRole.MEMBER);
         em.persist(membership);

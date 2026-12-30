@@ -54,6 +54,8 @@ class DiscoveryDetailsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "{\"os\":[]}", "{\"os\":null}", "{\"os\":[false]}", "{\"os\":[null]}",
+            "{\"os\":[\"universal\",\"unknown\"]}", "{\"os\":[\"universal\"],\"supportedOs\":[\"win\"]}",
             "{\"supportedOs\":[\"win\"]}", "{\"os\":\"universal\",\"supportedOs\":[\"win\"]}",
             "{\"os\":\"nonUniversal\",\"supportedOs\":null}", "{\"os\":\"nonUniversal\",\"supportedOs\":[]}",
             "{\"os\":\"nonUniversal\",\"supportedOs\":\"win\"}", "{\"os\":\"nonUniversal\",\"supportedOs\":[\"Windows\"]}",
@@ -74,10 +76,19 @@ class DiscoveryDetailsTest {
                 {"os":"nonUniversal","supportedOs":["linux","win","linux"]}
                 """));
         var reordered = SkillSearchFilters.parse(mapper.readTree("""
-                {"os":"nonUniversal","supportedOs":["win","linux"]}
+                {"os":["nonUniversal","nonUniversal"],"supportedOs":["win","linux"]}
                 """));
         assertThat(both.cardFilters().supportedOs()).containsExactly("win", "linux");
         assertThat(both.cardFilters()).isEqualTo(reordered.cardFilters());
+        var union = SkillSearchFilters.parse(mapper.readTree("""
+                {"os":["nonUniversal","universal","nonUniversal"],"supportedOs":["linux","win","linux"]}
+                """));
+        assertThat(union.cardFilters().os()).containsExactly("universal", "nonUniversal");
+        assertThat(union.cardFilters().supportedOs()).containsExactly("win", "linux");
+        assertThat(union.cardFilters()).isNotEqualTo(both.cardFilters());
+        assertThat(SkillSearchFilters.parse(mapper.readTree("""
+                {"os":["universal","nonUniversal"]}
+                """)).cardFilters()).isNotEqualTo(SkillCardFilters.NONE);
         var one = SkillSearchFilters.parse(mapper.readTree("""
                 {"os":"nonUniversal","supportedOs":["win"]}
                 """));
