@@ -48,16 +48,16 @@ class DiscoveryTaskPlanTest {
                 new DiscoveryTaskSelector.Candidate("B", "Edits spreadsheets"));
         when(selector.generate(any(), any(), any())).thenReturn(mapper.readTree("""
                 {"selections":[
-                  {"id":1,"stepId":1,"score":75,"specialist":false,"excerpt":1},
-                  {"id":1,"stepId":1,"score":98,"specialist":true,"excerpt":2},
-                  {"id":1,"stepId":9,"score":85,"specialist":true,"excerpt":2},
-                  {"id":2,"stepId":2,"score":90,"specialist":true,"excerpt":33},
-                  {"id":2,"stepId":2,"score":0,"specialist":true,"excerpt":1},
-                  {"id":2,"stepId":2,"score":101,"specialist":true,"excerpt":1},
-                  {"id":2,"stepId":2,"score":"90","specialist":true,"excerpt":1},
-                  {"id":2,"stepId":2,"score":90,"specialist":1,"excerpt":1}]}
+                  [1,1,75,0,1],
+                  [1,1,98,1,2],
+                  [1,9,85,1,2],
+                  [2,2,90,1,33],
+                  [2,2,0,1,1],
+                  [2,2,101,1,1],
+                  [2,2,"90",1,1],
+                  [2,2,90,true,1], [2,2,90,2,1], [2,2,95,1], [2,2,98,1,1,1], [2,2,98,-1,1]]}
                 """), mapper.readTree("""
-                {"selections":[{"id":1,"stepId":2,"score":85,"specialist":false,"excerpt":0}]}
+                {"selections":[[1,2,85,0,0]]}
                 """));
         assertThat(plan.select(selector, "test", candidates)).containsOnly(entry(0, new DiscoveryTaskPlan.Match(
                 "Transcribes audio", List.of(new StepMatch(1, 98, true, "Transcribes audio")))));
@@ -69,8 +69,8 @@ class DiscoveryTaskPlanTest {
         var plan = DiscoveryTaskPlan.manual("audio\nxls");
         var candidates = List.of(new DiscoveryTaskSelector.Candidate("A", "Transcribes audio\nEdits spreadsheets"));
         when(selector.generate(any(), any(), any())).thenReturn(mapper.readTree("""
-                {"selections":[{"id":1,"stepId":2,"score":92,"specialist":true,"excerpt":2},
-                               {"id":1,"stepId":1,"score":75,"specialist":false,"excerpt":1}]}
+                {"selections":[[1,2,92,1,2],
+                               [1,1,75,0,1]]}
                 """));
         var matches = plan.select(selector, "test", candidates);
         assertThat(matches.get(0).stepMatches()).containsExactly(

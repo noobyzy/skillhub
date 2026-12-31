@@ -342,6 +342,7 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         if (query.requireInstallableLatest()) {
             sql.append("JOIN skill_version latest ON latest.id = s.latest_version_id ");
         }
+        CardEligibility.join(sql, query);
         sql.append("WHERE 1=1 ");
 
         // Authorize against the current aggregate, even while its asynchronous index is stale.
@@ -528,16 +529,30 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
     private Page plannedCandidates(SearchQuery query, String eligible, int topK, String cursor,
                                    DiscoveryTaskPlan plan, Consumer<Progress> progress) {
         var inputs = plan.inputs();
-        var vectors = vectorIndex.stepVectors(inputs, query.visibilityScope().userId());
+        // One concurrent vector path per request, independent of the number of steps.
+        // Spring's shared EntityManager proxy resolves a separate persistence context per thread.
+        var semantic = new FutureTask<>(() -> planVectors(query, eligible, topK, inputs));
+        Thread.startVirtualThread(semantic);
+        List<List<Object[]>> words;
+        List<List<Object[]>> vectors;
+        try {
+            words = planWords(query, eligible, topK, inputs);
+            vectors = semantic.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DiscoveryUnavailableException();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException cause) throw cause;
+            throw new IllegalStateException("Unexpected discovery plan recall failure", e.getCause());
+        } finally {
+            semantic.cancel(true);
+        }
         var channels = new ArrayList<List<Object[]>>();
         var types = new HashMap<Object, String>();
         for (int i = 0; i < inputs.size(); i++) {
-            String text = normalizeKeyword(inputs.get(i));
-            int quota = Math.min(topK, i == inputs.size() - 1 ? 30 : 15);
-            var words = lexicalDiscoveryCandidates(query, eligible, text, buildPrefixTsQuery(text), quota, false);
-            var semantic = semanticCandidates(query, eligible, quota, List.of(vectors.get(i)));
+            int quota = PlanRecall.quota(i, inputs.size(), topK);
             var channelTypes = new HashMap<Object, String>();
-            var ranked = fuse(words, semantic, channelTypes, quota);
+            var ranked = fuse(words.get(i), vectors.get(i), channelTypes, quota);
             for (var row : ranked) {
                 types.merge(row[0], channelTypes.getOrDefault(row[0], "lexical"),
                         (left, right) -> left.equals(right) ? left : "hybrid");
@@ -547,6 +562,27 @@ public class PostgresFullTextQueryService implements SearchQueryService, SkillDi
         var candidates = DiscoveryTaskPlan.balance(channels, topK);
         if (!candidates.isEmpty()) progress.accept(new Progress(Stage.SELECTING, plan.steps()));
         return discoveryPage(query, eligible, candidates, types, topK, cursor, false, plan);
+    }
+
+    private List<List<Object[]>> planWords(SearchQuery query, String eligible, int topK, List<String> inputs) {
+        var terms = inputs.stream().map(this::normalizeKeyword)
+                .map(text -> new PlanRecall.Input(text, buildPrefixTsQuery(text))).toList();
+        var sql = entityManager.createNativeQuery(PlanRecall.lexicalSql(eligible, terms));
+        bindEligibility(sql, query);
+        sql.setParameter("reader", query.visibilityScope().userId());
+        PlanRecall.bindWords(sql, terms);
+        return PlanRecall.collect(sql, inputs.size(), topK);
+    }
+
+    private List<List<Object[]>> planVectors(SearchQuery query, String eligible, int topK, List<String> inputs) {
+        var vectors = vectorIndex.stepVectors(inputs, query.visibilityScope().userId());
+        if (vectors.size() != inputs.size()) throw new DiscoveryUnavailableException();
+        var sql = entityManager.createNativeQuery(PlanRecall.vectorSql(eligible, vectorIndex.inputHash(), inputs.size()));
+        bindEligibility(sql, query);
+        sql.setParameter("reader", query.visibilityScope().userId());
+        sql.setParameter("generation", vectorIndex.generation());
+        for (int i = 0; i < vectors.size(); i++) sql.setParameter("embedding" + i, vectors.get(i));
+        return PlanRecall.collect(sql, inputs.size(), topK);
     }
 
     private Map<Object, DiscoveryTaskPlan.Match> recommendCandidates(SearchQuery query, String eligible,

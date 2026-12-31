@@ -234,6 +234,41 @@ class SkillSearchSourcePostgresTest {
         assertThat(query.eligibleVersions(search, List.of(replacement.getId()))).isEmpty();
     }
 
+    @Test
+    void projectionTracksCardUpdatesWithoutRemovingLabelOnlyMatches() {
+        var latest = publish(platform, "{}");
+        publish(github, """
+                {"skillCard":{"capability":{"special_capability":[["数据分析"],123]},
+                  "platform":{"os":["win","unknown"]}}}
+                """);
+        em.createNativeQuery("INSERT INTO label_definition(slug,type) VALUES ('no-card','RECOMMENDED')").executeUpdate();
+        em.createNativeQuery("INSERT INTO skill_label(skill_id,label_id) SELECT :id,id FROM label_definition WHERE slug='no-card'")
+                .setParameter("id", platform.getId()).executeUpdate();
+        var filters = new SkillCardFilters(null, List.of(), List.of(), List.of("数据分析", "软件工程"),
+                List.of(), List.of(), java.util.Map.of());
+        var mixed = new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "newest",
+                0, 10, List.of("no-card"), true, SkillSearchSource.ALL, filters);
+        assertThat(query.search(mixed).skillIds()).containsExactly(platform.getId());
+        var grades = new SkillCardFilters("no", List.of("nonUniversal"), List.of("win"), filters.capabilities(),
+                List.of(), List.of(), java.util.Map.of("cost_awareness", List.of("Good"), "actionability", List.of("Average"),
+                "completeness", List.of("Poor"), "maintainability", List.of("Good"), "safety", List.of("Good")));
+        var all = new SearchQuery("shared", team.getId(), SearchVisibilityScope.anonymous(), "newest",
+                0, 10, List.of(), true, SkillSearchSource.ALL, grades);
+        assertThat(query.search(all).total()).isZero();
+        latest.setParsedMetadataJson("""
+                {"skillCard":{"capability":{"special_capability":["软件工程"]},"dependency":{"is_ootb":"no"},
+                "platform":{"os":["win","win"]},"quality":{"cost_awareness":{"level":"Good"},
+                "safety":{"level":"Good"},"actionability":{"level":"Average"},
+                "completeness":{"level":"Poor"},"maintainability":{"level":"Good"}}}}
+                """);
+        em.flush();
+        assertThat(query.search(all).skillIds()).containsExactly(platform.getId());
+        latest.setParsedMetadataJson("{}");
+        em.flush();
+        assertThat(query.search(all).total()).isZero();
+        assertThat(query.search(mixed).total()).isOne();
+    }
+
     private SkillVersion publish(Skill skill, String metadata) {
         var version = new SkillVersion(skill.getId(), "1.0.0", "source-owner");
         version.setStatus(SkillVersionStatus.PUBLISHED);
